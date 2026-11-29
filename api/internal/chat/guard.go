@@ -65,8 +65,9 @@ func checkCopy(reply string, sources []Source) []string {
 		if minute == "00" || minute == "30" {
 			continue
 		}
-		quoted := strings.ToLower(strings.TrimSpace(m[0]))
-		if !strings.Contains(known, strings.ReplaceAll(quoted, " ", "")) {
+		// Match on the digits: the engine writes the sunset as "sunset 5:28"
+		// with no am/pm, and a model echoing it as "5:28pm" is quoting it.
+		if !strings.Contains(known, m[1]+":"+minute) {
 			problems = append(problems, "quotes a minute-precise time the engine did not say: "+m[0])
 		}
 	}

@@ -121,7 +121,10 @@ func endOfDayText(season string, sched Schedule) (headline, detail, short string
 	if season == "turtle" {
 		headline = "Beach driving closes for the day around " + at
 	} else {
-		headline = "Beach driving closes at sunset, around " + at
+		headline = "Beach driving closes around " + at
+		if h := solarDay(*sched.ClosesAt); h.ok {
+			headline += ", ahead of the " + h.sunset.In(eastern).Format("3:04") + " sunset"
+		}
 	}
 	detail = "End of the driving day, not the tide · they often start clearing a bit early"
 	short = "closes for the day ~" + at
@@ -159,7 +162,7 @@ func tideText(now time.Time, risk string, peak models.TidePrediction, rp RampPar
 	reopenAt := roundNearest30(peak.Time.Add(time.Duration(rp.LagMin) * time.Minute))
 	reopenCopy := "Often back open by " + fmtClock(reopenAt) + " once the tide drops"
 	if sched.ClosesAt != nil && reopenAt.After(*sched.ClosesAt) {
-		reopenCopy = "Might not reopen before the day's " + sched.ClosesLabel + " close"
+		reopenCopy = "Might not reopen before the day's " + fmtClock(roundNearest30(*sched.ClosesAt)) + " close"
 	}
 
 	evening := isEveningPeak(peak, sched.ClosesAt)

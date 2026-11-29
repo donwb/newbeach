@@ -307,7 +307,15 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   posted time — turtle-season 7pm has been running ~6:30 — so the trainer learns the
   median offset from history into `day_close_offset_min` and `buildSchedule` applies it
   (clamped to ±90 min). Never hard-code a close time; the posted hours live in
-  `postedHours` and the offset corrects them.
+  `postedHours` and the offset corrects them. **The season you're in uses its trailing
+  two weeks** (`day_close_offset_by_season`, params v9, 2026-11-29): the offset drifts
+  even within a season (off-season cleared ~45 min early in March–April, ~15 in
+  November), and the pooled median, mostly turtle months, had the November close at
+  4:30 when the county cleared at 5. Off-season the close label is
+  `~5pm (sunset 5:28)`: the predicted time is half-hour rounded and the real sunset sits
+  beside it. Never label the predicted close itself "sunset". The sunset is a fact, not a
+  promise, so it's the one clock time that keeps its minutes (the chat guard
+  matches it by digits).
 - **The copy is time-aware.** Peaks stay in play until their learned lag expires, and a
   predicted close time the clock has passed is never quoted back at a ramp that is still
   open ("possible around 11am" at noon): it becomes "any time now", then softens past the

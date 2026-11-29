@@ -177,7 +177,7 @@ func BuildWeekendOutlook(now time.Time, ramps []models.RampStatusWithSince, para
 
 	// Today stays in the list only while its driving day is live.
 	startOffset := 0
-	if _, closes, ok := postedHours(now); ok && !now.Before(closes.Add(params.dayCloseOffset())) {
+	if _, closes, ok := postedHours(now); ok && !now.Before(closes.Add(params.dayCloseOffset(closes))) {
 		startOffset = 1
 	}
 
@@ -187,7 +187,7 @@ func BuildWeekendOutlook(now time.Time, ramps []models.RampStatusWithSince, para
 		if !ok {
 			continue
 		}
-		closes = closes.Add(params.dayCloseOffset())
+		closes = closes.Add(params.dayCloseOffset(closes))
 
 		frame := Schedule{OpensAt: &opens, ClosesAt: &closes}
 		frame.OpensLabel = "around " + fmtClock(roundNearest30(opens))

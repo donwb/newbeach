@@ -2,6 +2,7 @@ package predict
 
 import (
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -234,6 +235,15 @@ func inTurtleSeason(t time.Time) bool {
 	return m >= time.May && m <= time.October
 }
 
+// seasonOf names the season of the Eastern day containing t: "turtle" or
+// "standard" (the Schedule/Outlook season vocabulary).
+func seasonOf(t time.Time) string {
+	if inTurtleSeason(t) {
+		return "turtle"
+	}
+	return "standard"
+}
+
 // postedHours returns the county's nominal driving hours for the Eastern
 // calendar day containing t: fixed 8am–7pm in turtle season, sunrise to
 // fifteen minutes before sunset otherwise.
@@ -244,17 +254,23 @@ func postedHours(t time.Time) (opens, closes time.Time, ok bool) {
 		closes = time.Date(et.Year(), et.Month(), et.Day(), 19, 0, 0, 0, eastern)
 		return opens, closes, true
 	}
-	key := et.Format("2006-01-02")
+	h := solarDay(t)
+	return h.opens, h.closes, h.ok
+}
+
+// solarDay returns the memoized off-season frame for the Eastern day
+// containing t: sunrise, the posted close (sunset − 15 min), and sunset.
+func solarDay(t time.Time) solarHours {
+	key := t.In(eastern).Format("2006-01-02")
 	if v, hit := solarHoursCache.Load(key); hit {
-		h := v.(solarHours)
-		return h.opens, h.closes, h.ok
+		return v.(solarHours)
 	}
 	var h solarHours
 	if sunrise, sunset := solar.Events(t, solar.NSB); sunrise != nil && sunset != nil {
-		h = solarHours{opens: *sunrise, closes: sunset.Add(-15 * time.Minute), ok: true}
+		h = solarHours{opens: *sunrise, closes: sunset.Add(-15 * time.Minute), sunset: *sunset, ok: true}
 	}
 	solarHoursCache.Store(key, h)
-	return h.opens, h.closes, h.ok
+	return h
 }
 
 // solarHoursCache memoizes postedHours' off-season branch by ET date: the
@@ -264,8 +280,8 @@ func postedHours(t time.Time) (opens, closes time.Time, ok bool) {
 var solarHoursCache sync.Map
 
 type solarHours struct {
-	opens, closes time.Time
-	ok            bool
+	opens, closes, sunset time.Time
+	ok                    bool
 }
 
 // buildSchedule derives the day's driving-hours frame, rolling to tomorrow
@@ -282,13 +298,13 @@ func buildSchedule(now time.Time, params Params) (string, Schedule) {
 	if !ok {
 		return season, Schedule{OpensLabel: "around sunrise", ClosesLabel: "around sunset"}
 	}
-	closes = closes.Add(params.dayCloseOffset())
+	closes = closes.Add(params.dayCloseOffset(closes))
 	if !now.Before(closes) {
 		nextOpens, nextCloses, nextOK := postedHours(now.AddDate(0, 0, 1))
 		if !nextOK {
 			return season, Schedule{OpensLabel: "around sunrise", ClosesLabel: "around sunset"}
 		}
-		opens, closes = nextOpens, nextCloses.Add(params.dayCloseOffset())
+		opens, closes = nextOpens, nextCloses.Add(params.dayCloseOffset(nextCloses))
 	}
 
 	sched := Schedule{OpensAt: &opens, ClosesAt: &closes}
@@ -299,9 +315,32 @@ func buildSchedule(now time.Time, params Params) (string, Schedule) {
 		sched.ClosesLabel = fmtClock(roundNearest30(closes))
 	} else {
 		sched.OpensLabel = "sunrise (~" + fmtClock(roundNearest30(opens)) + ")"
-		sched.ClosesLabel = "sunset (~" + fmtClock(roundNearest30(closes)) + ")"
+		sched.ClosesLabel = offSeasonClosesLabel(closes)
 	}
 	return season, sched
+}
+
+// offSeasonClosesLabel is the off-season close: the predicted clear-out,
+// half-hour rounded, with the day's actual sunset beside it — "~5pm (sunset
+// 5:28)". The county clears ahead of sunset, so labeling the predicted time
+// itself "sunset" (as this once did) read as a wrong sunset. The sunset is a
+// fact, not a promise, so it alone keeps its minutes.
+func offSeasonClosesLabel(closes time.Time) string {
+	label := "~" + fmtClock(roundNearest30(closes))
+	if h := solarDay(closes); h.ok {
+		label += " (sunset " + h.sunset.In(eastern).Format("3:04") + ")"
+	}
+	return label
+}
+
+// ClosesPhrase is the close label ready to follow "closes": the off-season
+// label already carries its "~" hedge, so it must not get a second
+// "around" ("closes around ~5pm").
+func ClosesPhrase(s Schedule) string {
+	if strings.HasPrefix(s.ClosesLabel, "~") {
+		return s.ClosesLabel
+	}
+	return "around " + s.ClosesLabel
 }
 
 // effectiveParams resolves a ramp's parameters: learned when available,

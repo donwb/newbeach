@@ -216,7 +216,7 @@ func TestBuildOutlookOffSeason(t *testing.T) {
 	// the labels carry the approximate clock times.
 	assert.Equal(t, 17, out.Schedule.ClosesAt.In(eastern).Hour())
 	assert.Regexp(t, `^sunrise \(~\d{1,2}(:30)?am\)$`, out.Schedule.OpensLabel)
-	assert.Regexp(t, `^sunset \(~\d{1,2}(:30)?pm\)$`, out.Schedule.ClosesLabel)
+	assert.Regexp(t, `^~\d{1,2}(:30)?pm \(sunset \d{1,2}:\d{2}\)$`, out.Schedule.ClosesLabel)
 	assert.Equal(t, ReasonEndOfDay, out.Ramps[0].Reason)
 }
 
@@ -321,7 +321,7 @@ func TestBuildOutlookEndOfDaySunset(t *testing.T) {
 
 	ro := BuildOutlook(now, []models.RampStatusWithSince{ramp(1, "NS-141", "OPEN")}, testParams(), preds, nil, nil, nil).Ramps[0]
 	assert.Equal(t, ReasonEndOfDay, ro.Reason)
-	assert.Regexp(t, `^Beach driving closes at sunset, around \d{1,2}(:30)?pm$`, ro.Headline)
+	assert.Regexp(t, `^Beach driving closes around \d{1,2}(:30)?pm, ahead of the \d{1,2}:\d{2} sunset$`, ro.Headline)
 	assert.Regexp(t, `^closes for the day ~\d{1,2}(:30)?pm$`, ro.Short)
 }
 
@@ -386,7 +386,61 @@ func TestDayCloseOffsetIsLearned(t *testing.T) {
 	assert.Equal(t, "6:30pm", sched.ClosesLabel)
 
 	// A wild offset can never drag the close somewhere absurd.
-	assert.Equal(t, -maxDayCloseOffsetMin*time.Minute, Params{DayCloseOffsetMin: -600}.dayCloseOffset())
+	assert.Equal(t, -maxDayCloseOffsetMin*time.Minute, Params{DayCloseOffsetMin: -600}.dayCloseOffset(et(16, 12, 0)))
+}
+
+// The current season's close comes from the trailing two weeks, not the
+// pooled history: turtle-season 7pm cleared at 6:30 (and a spring that
+// cleared 45 min early) must not drag the November close half an hour early
+// (11/29/2026: "sunset (~4:30pm)" on a 5:28 sunset, county clearing at 5pm).
+func TestDayCloseOffsetTracksRecentSeason(t *testing.T) {
+	history := map[string][]models.StatusEvent{}
+	clear := func(day time.Time, offset time.Duration) {
+		_, posted, ok := postedHours(day)
+		require.True(t, ok)
+		history["NS-141"] = append(history["NS-141"],
+			models.StatusEvent{AccessStatus: "OPEN", RecordedAt: posted.Add(-9 * time.Hour)},
+			models.StatusEvent{AccessStatus: "CLOSED", RecordedAt: posted.Add(offset)})
+	}
+	for d := 1; d <= 5; d++ { // spring off-season, cleared 45 min early
+		clear(time.Date(2026, 4, d, 12, 0, 0, 0, eastern), -45*time.Minute)
+	}
+	for d := 1; d <= 20; d++ { // turtle season, 6:30 against 7pm
+		clear(et(d, 12, 0), -30*time.Minute)
+	}
+	for d := 7; d <= 19; d++ { // November, 13 min early
+		clear(time.Date(2026, 11, d, 12, 0, 0, 0, eastern), -13*time.Minute)
+	}
+	params := Train(history, nil, nil, nil, time.Date(2026, 11, 20, 0, 0, 0, 0, eastern), nil)
+	assert.Equal(t, map[string]int{"standard": -13}, params.DayCloseOffsetBySeason)
+	assert.Equal(t, -30, params.DayCloseOffsetMin, "pooled fallback")
+
+	// The schedule applies it, and the label carries the real sunset
+	// beside the rounded close.
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, eastern)
+	_, posted, _ := postedHours(now)
+	_, sched := buildSchedule(now, params)
+	require.NotNil(t, sched.ClosesAt)
+	assert.Equal(t, posted.Add(-13*time.Minute), *sched.ClosesAt)
+	sunset := solarDay(now).sunset.In(eastern)
+	assert.Equal(t, 17, sunset.Hour(), "late-November NSB sunset is in the 5 o'clock hour EST")
+	assert.Equal(t, "~"+fmtClock(roundNearest30(*sched.ClosesAt))+" (sunset "+sunset.Format("3:04")+")", sched.ClosesLabel)
+
+	// A season with no recent entry uses the pooled value.
+	_, turtle := buildSchedule(et(16, 12, 0), params)
+	assert.Equal(t, et(16, 18, 30), turtle.ClosesAt.In(eastern))
+
+	// Too few recent days (one evening, many ramps) earns no override.
+	_, ok := recentSeasonCloseOffset([]closeOffsetSample{
+		{at: time.Date(2026, 11, 19, 17, 0, 0, 0, eastern), delta: -60},
+		{at: time.Date(2026, 11, 19, 17, 0, 0, 0, eastern), delta: -60},
+	}, time.Date(2026, 11, 20, 0, 0, 0, 0, eastern))
+	assert.False(t, ok)
+}
+
+func TestClosesPhraseHedgesOnce(t *testing.T) {
+	assert.Equal(t, "~5pm (sunset 5:28)", ClosesPhrase(Schedule{ClosesLabel: "~5pm (sunset 5:28)"}))
+	assert.Equal(t, "around 6:30pm", ClosesPhrase(Schedule{ClosesLabel: "6:30pm"}))
 }
 
 // An evening high that peaks after the close still threatens the driving

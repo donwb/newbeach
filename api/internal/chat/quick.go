@@ -192,7 +192,7 @@ func quickCityAtReply(c *predict.CityOutlookAt) string {
 	case predict.RelationBeforeOpen:
 		return lead + "the beach isn't open for driving yet then. Beach driving opens " + c.Schedule.OpensLabel + "."
 	case predict.RelationAfterClose:
-		return lead + "driving will already have ended for the day. Beach driving closes around " + c.Schedule.ClosesLabel + "."
+		return lead + "driving will already have ended for the day. Beach driving closes " + predict.ClosesPhrase(c.Schedule) + "."
 	}
 	var b strings.Builder
 	b.WriteString(lead)

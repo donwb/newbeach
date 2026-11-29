@@ -220,7 +220,7 @@ func quickRampAtReply(r *predict.RampOutlookAt) string {
 	case predict.RelationBeforeOpen:
 		return lead + "the beach isn't open for driving yet then. Beach driving opens " + r.Schedule.OpensLabel + "."
 	case predict.RelationAfterClose:
-		return lead + "driving will already have ended for the day. Beach driving closes around " + r.Schedule.ClosesLabel + "."
+		return lead + "driving will already have ended for the day. Beach driving closes " + predict.ClosesPhrase(r.Schedule) + "."
 	}
 	var b strings.Builder
 	b.WriteString(lead)

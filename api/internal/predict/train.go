@@ -226,12 +226,18 @@ func median(vals []float64) float64 {
 // turtle-specific strings).
 const dayCloseStatus = "CLOSED"
 
+// closeOffsetSample is one ramp-day's end-of-day clear-out, measured
+// against the posted close for that date.
+type closeOffsetSample struct {
+	at    time.Time
+	delta float64 // minutes; negative = cleared early, the observed norm
+}
+
 // dayCloseOffsets measures how far each end-of-day close ran from the
 // posted close for that date. One sample per ramp-day: the transition into
-// plain CLOSED that happens in the back half of the day. Negative values
-// mean the county cleared the beach early, which is the observed norm.
-func dayCloseOffsets(historyByRamp map[string][]models.StatusEvent) []float64 {
-	var offsets []float64
+// plain CLOSED that happens in the back half of the day.
+func dayCloseOffsets(historyByRamp map[string][]models.StatusEvent) []closeOffsetSample {
+	var samples []closeOffsetSample
 	for _, events := range historyByRamp {
 		seen := map[string]bool{}
 		var prev string
@@ -259,10 +265,40 @@ func dayCloseOffsets(historyByRamp map[string][]models.StatusEvent) []float64 {
 				continue
 			}
 			seen[day] = true
-			offsets = append(offsets, delta)
+			samples = append(samples, closeOffsetSample{at: et, delta: delta})
 		}
 	}
-	return offsets
+	return samples
+}
+
+// recentCloseWindow is how far back the current season's offset looks. The
+// offset is not stable even within a season — off-season 2026 cleared ~45
+// min before the posted close in March–April and ~15 min before it in
+// November — so serving tracks what the county has been doing lately.
+const recentCloseWindow = 14 * 24 * time.Hour
+
+// minRecentCloseDays keeps one odd evening from setting the recent offset.
+const minRecentCloseDays = 3
+
+// recentSeasonCloseOffset is the median offset over the trailing window,
+// restricted to the season now is in (a window reaching back across the
+// May 1 / Nov 1 switch would measure against the other season's posted
+// time). ok is false without enough samples and days.
+func recentSeasonCloseOffset(samples []closeOffsetSample, now time.Time) (int, bool) {
+	season := seasonOf(now)
+	var recent []float64
+	days := map[string]bool{}
+	for _, s := range samples {
+		if s.at.After(now) || now.Sub(s.at) > recentCloseWindow || seasonOf(s.at) != season {
+			continue
+		}
+		recent = append(recent, s.delta)
+		days[s.at.Format("2006-01-02")] = true
+	}
+	if len(recent) < minDayCloseSamples || len(days) < minRecentCloseDays {
+		return 0, false
+	}
+	return int(math.Round(median(recent))), true
 }
 
 // minDayCloseSamples is the smallest sample that earns a learned end-of-day
@@ -569,9 +605,18 @@ func Train(historyByRamp map[string][]models.StatusEvent, preds []models.TidePre
 
 	// How early (or late) the county actually clears the beach relative to
 	// the posted close — the outlook predicts what they do, not what is
-	// posted.
-	if offsets := dayCloseOffsets(historyByRamp); len(offsets) >= minDayCloseSamples {
-		params.DayCloseOffsetMin = int(math.Round(median(offsets)))
+	// posted. The pooled median is the fallback; the season training runs
+	// in also gets its trailing-window value (see recentCloseWindow).
+	closeSamples := dayCloseOffsets(historyByRamp)
+	if len(closeSamples) >= minDayCloseSamples {
+		pooled := make([]float64, len(closeSamples))
+		for i, s := range closeSamples {
+			pooled[i] = s.delta
+		}
+		params.DayCloseOffsetMin = int(math.Round(median(pooled)))
+	}
+	if m, ok := recentSeasonCloseOffset(closeSamples, now); ok {
+		params.DayCloseOffsetBySeason = map[string]int{seasonOf(now): m}
 	}
 
 	var historyStart time.Time

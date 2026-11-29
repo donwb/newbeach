@@ -14,8 +14,9 @@ const SettingsKey = "prediction_params"
 // v4 added the county-wide wave regime params (Waves); v5 the persistence
 // prior (Persistence); v6 quarantines stale county-data days from labeling;
 // v7 learns thresholds on surge-adjusted water heights (Surge); v8 also
-// quarantines days a ramp never opened (plain CLOSED past the open).
-const paramsVersion = 8
+// quarantines days a ramp never opened (plain CLOSED past the open); v9
+// learns the current season's recent end-of-day offset (DayCloseOffsetBySeason).
+const paramsVersion = 9
 
 // RampParams captures one ramp's learned tide-closure behavior.
 type RampParams struct {
@@ -64,6 +65,14 @@ type Params struct {
 	// 7pm has been running closer to 6:30). Learned rather than hard-coded
 	// so it tracks whatever the county is actually doing this season.
 	DayCloseOffsetMin int `json:"day_close_offset_min,omitempty"`
+
+	// DayCloseOffsetBySeason overrides DayCloseOffsetMin for the season
+	// training ran in ("turtle" or "standard"), measured over the trailing
+	// two weeks. The pooled median is dominated by whatever months history
+	// holds most of — turtle season at −30 against 7pm — and put the
+	// November close at 4:30 when the county was clearing at 5 (11/29/2026).
+	// Days in a season with no entry use the pooled value.
+	DayCloseOffsetBySeason map[string]int `json:"day_close_offset_by_season,omitempty"`
 
 	// Waves is the county-wide wave-energy modifier: the same tide peak
 	// closes ramps under a wind swell and passes quietly over a flat ocean,
@@ -132,9 +141,13 @@ type WaveParams struct {
 // can never drag the day's close somewhere absurd.
 const maxDayCloseOffsetMin = 90
 
-// dayCloseOffset returns the learned end-of-day offset, clamped.
-func (p Params) dayCloseOffset() time.Duration {
+// dayCloseOffset returns the learned end-of-day offset for the season of
+// the Eastern day containing t, clamped.
+func (p Params) dayCloseOffset(t time.Time) time.Duration {
 	m := p.DayCloseOffsetMin
+	if v, ok := p.DayCloseOffsetBySeason[seasonOf(t)]; ok {
+		m = v
+	}
 	if m < -maxDayCloseOffsetMin {
 		m = -maxDayCloseOffsetMin
 	}
