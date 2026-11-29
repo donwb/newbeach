@@ -120,6 +120,8 @@ type RampOutlook struct {
 	// riskPeakAt is the high this ramp's tide risk hangs on, so the city
 	// line names the same high the ramp rows do. Not serialized.
 	riskPeakAt *time.Time
+	// riskPeakNamed is that high's beach clock time (namedAt), for copy.
+	riskPeakNamed *time.Time
 }
 
 // Schedule is the driving-hours frame for the day: fixed clock hours in
@@ -135,6 +137,10 @@ type Schedule struct {
 type TideContext struct {
 	NextPeakFt *float64   `json:"next_peak_ft,omitempty"`
 	NextPeakAt *time.Time `json:"next_peak_at,omitempty"`
+
+	// nextPeakNamed is NextPeakAt's beach clock time (namedAt), for copy.
+	// The echo above stays the model station's own numbers.
+	nextPeakNamed *time.Time
 }
 
 // SurfContext is the sea state the outlook was computed under — present only
@@ -844,8 +850,9 @@ func BuildOutlook(now time.Time, ramps []models.RampStatusWithSince, params Para
 	for i := range preds {
 		if preds[i].Type == "H" && preds[i].Time.After(now) && preds[i].Height != nil {
 			out.Tide.NextPeakFt = preds[i].Height
-			t := preds[i].Time
+			t, named := preds[i].Time, namedAt(preds[i])
 			out.Tide.NextPeakAt = &t
+			out.Tide.nextPeakNamed = &named
 			break
 		}
 	}
@@ -952,8 +959,9 @@ func BuildOutlook(now time.Time, ramps []models.RampStatusWithSince, params Para
 			ro.Window = closureWindow(*riskPeak, rp, sched)
 			qc := quotedCloseAt(risk, *riskPeak, rp, sched.ClosesAt)
 			ro.quotedClose = &qc
-			pt := riskPeak.Time
+			pt, named := riskPeak.Time, namedAt(*riskPeak)
 			ro.riskPeakAt = &pt
+			ro.riskPeakNamed = &named
 			ro.Headline, ro.Detail, ro.Short = tideText(now, risk, *riskPeak, rp, sched, laterPeakRisky, ro.Yesterday)
 		case sched.ClosesAt != nil:
 			// No tide story, so the next scheduled thing is the day ending.

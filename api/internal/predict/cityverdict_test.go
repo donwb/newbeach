@@ -316,7 +316,7 @@ func TestCityAggNotePeak(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			agg := &cityAgg{}
 			for _, p := range tt.peaks {
-				agg.notePeak(now, p)
+				agg.notePeak(now, p, nil)
 			}
 			assert.Equal(t, tt.want, agg.riskPeak)
 		})
@@ -329,4 +329,34 @@ func TestCityOvernightHighWater(t *testing.T) {
 	sched := Schedule{OpensAt: &opens, ClosesAt: &closes, OpensLabel: "around 8am", ClosesLabel: "around 6:30pm"}
 	_, detail := cityOvernightText(et(19, 6, 30), "turtle", sched, &cityAgg{rampCount: 3, openLate: 3, openLateWater: true})
 	assert.Equal(t, "Opens around 8am, but high water could keep any of them closed past it", detail)
+}
+
+// The model runs on a river gauge ~50 min behind the beach (8721164), so
+// copy that names a high tide names when it reaches the beach (DisplayTime)
+// — the ramp row, the city clause, and the possible-band quote all agree —
+// while the model's own timing (the window) stays on the gauge's clock.
+// 2026-11-29: a New Smyrna reader caught the hour.
+func TestCopyNamesTheBeachHigh(t *testing.T) {
+	now := et(1, 10, 0)
+	ramps := []models.RampStatusWithSince{
+		cityRamp(1, "NS-141", "OPEN", "NEW SMYRNA BEACH", nil),
+		cityRamp(2, "NS-106", "OPEN", "NEW SMYRNA BEACH", nil),
+	}
+	gauge := h(et(1, 13, 50), 2.7) // possible band, river clock
+	beach := et(1, 13, 0)
+	gauge.DisplayTime = &beach
+	plain := BuildOutlook(now, ramps, Params{Default: DefaultParams}, []models.TidePrediction{h(et(1, 13, 50), 2.7)}, nil, nil, nil)
+
+	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, []models.TidePrediction{gauge}, nil, nil, nil)
+	ro := out.Ramps[0]
+	require.Equal(t, RiskPossible, ro.Risk)
+	assert.Equal(t, "Could close around the 1pm high tide", ro.Headline)
+	assert.Equal(t, "could close on the ~1pm tide", ro.Short)
+	assert.Equal(t, "Any of them could shut on the ~1pm high", verdictFor(t, out, "NEW SMYRNA BEACH").Detail)
+
+	// Model timing is untouched: same window as without a display time.
+	require.NotNil(t, ro.Window)
+	assert.Equal(t, plain.Ramps[0].Window, ro.Window)
+	// The echo stays NOAA's numbers for the model station.
+	assert.Equal(t, et(1, 13, 50), out.Tide.NextPeakAt.In(eastern))
 }

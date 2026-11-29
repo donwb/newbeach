@@ -80,7 +80,7 @@ func beforeOpenText(season string, sched Schedule) (headline, detail string, r *
 // hold the ramp shut past it: the open, the tide, and a hedged reopen.
 func openLateText(season string, sched Schedule, peak models.TidePrediction, until time.Time) (detail string, r *Reopen) {
 	opens := fmtClock(roundNearest30(*sched.OpensAt))
-	tide := fmtClock(roundNearest30(peak.Time))
+	tide := fmtClock(roundNearest30(namedAt(peak)))
 	back := fmtClock(roundNearest30(until))
 	if season == "turtle" {
 		detail = "Opens around " + opens + ", but the ~" + tide + " high tide could keep it closed until ~" + back
@@ -139,6 +139,18 @@ func endOfDayText(season string, sched Schedule) (headline, detail, short string
 // peaks after the day's close (closes, nil for none) quotes the ramp's lead
 // before the close instead — the county clears ahead of it, and the peak
 // itself lands after everyone has gone home.
+// namedAt is the clock time copy names for a tide extreme: when it reaches
+// the beach (the display station's matching extreme), falling back to the
+// model station's own time. Model timing — leads, lags, windows — stays on
+// peak.Time; only the "~X high tide" a reader checks against a tide chart
+// moves.
+func namedAt(p models.TidePrediction) time.Time {
+	if p.DisplayTime != nil {
+		return *p.DisplayTime
+	}
+	return p.Time
+}
+
 func quotedCloseAt(risk string, peak models.TidePrediction, rp RampParams, closes *time.Time) time.Time {
 	if isEveningPeak(peak, closes) {
 		return roundNearest30(closes.Add(-time.Duration(rp.LeadMin) * time.Minute))
@@ -146,7 +158,7 @@ func quotedCloseAt(risk string, peak models.TidePrediction, rp RampParams, close
 	if risk == RiskLikely {
 		return roundNearest30(peak.Time.Add(-time.Duration(rp.LeadMin) * time.Minute))
 	}
-	return roundNearest30(peak.Time)
+	return roundNearest30(namedAt(peak)) // quoting the high itself
 }
 
 // tideText builds the headline, detail, and short board hint for a ramp the
@@ -166,7 +178,7 @@ func tideText(now time.Time, risk string, peak models.TidePrediction, rp RampPar
 	}
 
 	evening := isEveningPeak(peak, sched.ClosesAt)
-	peakAt := roundNearest30(peak.Time)
+	peakAt := roundNearest30(namedAt(peak))
 
 	switch {
 	case evening && !now.Before(closeAt):

@@ -53,6 +53,7 @@ type cityAgg struct {
 	openLate      int        // ramps a high tide may hold shut past the morning open
 	openLateWater bool       // some of those holds rest on the high water alone
 	riskPeak      *time.Time // the high the at-risk clause names (see shutPhrase)
+	riskPeakNamed *time.Time // riskPeak's beach clock time (namedAt), for copy
 }
 
 // buildCityVerdicts groups the built outlook by city and writes each city's
@@ -91,7 +92,7 @@ func buildCityVerdicts(now time.Time, ramps []models.RampStatusWithSince, outloo
 		ro := &outlooks[i]
 		if cat == "open" && ro.Reason == ReasonHighTide && riskRank(ro.Risk) >= 1 {
 			agg.atRisk++
-			agg.notePeak(now, ro.riskPeakAt)
+			agg.notePeak(now, ro.riskPeakAt, ro.riskPeakNamed)
 			if ro.quotedClose != nil {
 				if agg.earliestClose == nil || ro.quotedClose.Before(*agg.earliestClose) {
 					t := *ro.quotedClose

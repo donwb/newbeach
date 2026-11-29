@@ -9,6 +9,14 @@ type TidePrediction struct {
 	Time   time.Time `json:"time"`
 	Type   string    `json:"type"` // "H" for high, "L" for low
 	Height *float64  `json:"height,omitempty"`
+
+	// DisplayTime is when the same extreme arrives at the oceanside display
+	// station (NOAA_DISPLAY_TIDE_STATION), set when the predictions come from
+	// the model's station. The model's station (prod: 8721164, in the Indian
+	// River North) runs ~50 min behind the beach; the model is calibrated on
+	// it, but copy that names a high tide's clock time must name the beach's.
+	// Nil = name Time.
+	DisplayTime *time.Time `json:"-"`
 }
 
 // TidePredictionPoint represents a single point on the tide curve with a

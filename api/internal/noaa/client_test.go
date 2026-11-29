@@ -3,6 +3,9 @@ package noaa
 import (
 	"encoding/json"
 	"testing"
+	"time"
+
+	"github.com/donwb/beach/api/internal/models"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -91,4 +94,28 @@ func TestTidePredictionJSONShape(t *testing.T) {
 	withoutHeight, err := json.Marshal(preds[1])
 	require.NoError(t, err)
 	assert.NotContains(t, string(withoutHeight), "height")
+}
+
+func TestMatchDisplayTimes(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 11, 29, h, m, 0, 0, eastern) }
+	// 8721164 (river) vs 8721120 (ocean) on 2026-11-29.
+	model := []models.TidePrediction{
+		{Time: at(0, 5), Type: "H"},
+		{Time: at(6, 14), Type: "L"},
+		{Time: at(12, 34), Type: "H"},
+		{Time: at(19, 8), Type: "L"},
+	}
+	display := []models.TidePrediction{
+		{Time: at(5, 13), Type: "L"},
+		{Time: at(11, 43), Type: "H"},
+		{Time: at(18, 2), Type: "L"},
+	}
+	matchDisplayTimes(model, display)
+
+	assert.Nil(t, model[0].DisplayTime, "no display high within 3h")
+	require.NotNil(t, model[1].DisplayTime)
+	assert.Equal(t, at(5, 13), *model[1].DisplayTime)
+	require.NotNil(t, model[2].DisplayTime)
+	assert.Equal(t, at(11, 43), *model[2].DisplayTime, "matches the high, not the nearer-in-index low")
+	assert.Equal(t, at(18, 2), *model[3].DisplayTime)
 }

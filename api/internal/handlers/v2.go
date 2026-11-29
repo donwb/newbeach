@@ -209,12 +209,13 @@ func HandleV2Config(pool *pgxpool.Pool) echo.HandlerFunc {
 		}
 
 		return c.JSON(http.StatusOK, map[string]interface{}{
-			"webcam_url":       os.Getenv("WEBCAM_URL"),
-			"tide_station":     os.Getenv("NOAA_TIDE_STATION"),
-			"temp_stations":    os.Getenv("NOAA_TEMP_STATIONS"),
-			"water_temp_avg":   true,
-			"default_city":     "New Smyrna Beach",
-			"video_stream_url": videoStreamURL,
+			"webcam_url":         os.Getenv("WEBCAM_URL"),
+			"tide_station":       displayTideStation(),
+			"model_tide_station": os.Getenv("NOAA_TIDE_STATION"),
+			"temp_stations":      os.Getenv("NOAA_TEMP_STATIONS"),
+			"water_temp_avg":     true,
+			"default_city":       "New Smyrna Beach",
+			"video_stream_url":   videoStreamURL,
 		})
 	}
 }
@@ -707,3 +708,13 @@ func HandleV2Weather(weatherClient *weather.Client) echo.HandlerFunc {
 // import is available for the v1 handler rounding calls that live in the same
 // package.
 var _ = math.Round
+
+// displayTideStation is the oceanside station the tide endpoints serve
+// (NOAA_DISPLAY_TIDE_STATION, default Daytona Beach Shores), mirroring the
+// server's default.
+func displayTideStation() string {
+	if s := os.Getenv("NOAA_DISPLAY_TIDE_STATION"); s != "" {
+		return s
+	}
+	return "8721120"
+}

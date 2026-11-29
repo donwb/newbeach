@@ -47,7 +47,7 @@ func joinNames(names []string) string {
 // notePeak folds one at-risk ramp's risk peak into the city's: the
 // earliest high still ahead, else (every at-risk ramp riding out a high
 // that has passed) any of those.
-func (a *cityAgg) notePeak(now time.Time, p *time.Time) {
+func (a *cityAgg) notePeak(now time.Time, p, named *time.Time) {
 	if p == nil {
 		return
 	}
@@ -56,6 +56,11 @@ func (a *cityAgg) notePeak(now time.Time, p *time.Time) {
 	}
 	t := *p
 	a.riskPeak = &t
+	a.riskPeakNamed = &t
+	if named != nil {
+		n := *named
+		a.riskPeakNamed = &n
+	}
 }
 
 // shutPhrase is the at-risk clause's verb phrase, naming the high the ramp
@@ -67,7 +72,9 @@ func shutPhrase(now time.Time, agg *cityAgg, tide TideContext) string {
 	case agg.riskPeak != nil && !agg.riskPeak.After(now):
 		return "could still shut as the tide drops"
 	case agg.riskPeak != nil:
-		return "could shut on the ~" + fmtClock(roundNearest30(*agg.riskPeak)) + " high"
+		return "could shut on the ~" + fmtClock(roundNearest30(*agg.riskPeakNamed)) + " high"
+	case tide.nextPeakNamed != nil:
+		return "could shut on the ~" + fmtClock(roundNearest30(*tide.nextPeakNamed)) + " high"
 	case tide.NextPeakAt != nil:
 		return "could shut on the ~" + fmtClock(roundNearest30(*tide.NextPeakAt)) + " high"
 	default:
@@ -100,7 +107,7 @@ func cityAllOpenText(now time.Time, agg *cityAgg, sched Schedule, tide TideConte
 	// "any time now" would contradict them.
 	pastPeak := agg.riskPeak != nil && !agg.riskPeak.After(now)
 	if agg.atRisk > 1 && agg.earliestClose != nil && !pastPeak {
-		atPeak := agg.riskPeak != nil && agg.earliestClose.Equal(roundNearest30(*agg.riskPeak))
+		atPeak := agg.riskPeakNamed != nil && agg.earliestClose.Equal(roundNearest30(*agg.riskPeakNamed))
 		switch {
 		case !agg.earliestClose.After(now):
 			detail += " · could go any time now"

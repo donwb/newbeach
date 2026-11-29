@@ -37,6 +37,19 @@ type Client struct {
 	tempStationIDs []string
 	predCache      predictionCache
 	levels         levelsCache
+
+	// display, when set, tags each extreme FetchTidePredictionsRange returns
+	// with the matching extreme's time at the display station.
+	display *Client
+}
+
+// WithDisplayTimes makes FetchTidePredictionsRange tag every extreme with
+// the time the same extreme reaches display's station (DisplayTime). Pass the
+// client the tide endpoints serve from, so the two share one cache.
+func (c *Client) WithDisplayTimes(display *Client) {
+	if display != nil && display.tideStationID != c.tideStationID {
+		c.display = display
+	}
 }
 
 // NewClient creates a NOAA API client.
@@ -87,7 +100,47 @@ func (c *Client) FetchTidePredictionsRange(ctx context.Context, begin, end time.
 	if err != nil {
 		return nil, fmt.Errorf("fetching tide predictions from NOAA: %w", err)
 	}
-	return predictionsFromResponse(noaaResp), nil
+	preds := predictionsFromResponse(noaaResp)
+	if c.display != nil {
+		// A day of margin either side: the display station leads by ~50 min,
+		// so a model extreme just after midnight matches one the day before.
+		// Best-effort — without it, copy names the model's own times.
+		shown, err := c.display.fetchPredictionsCached(ctx, "hilo", begin.AddDate(0, 0, -1), end.AddDate(0, 0, 1))
+		if err != nil {
+			slog.Warn("display tide predictions unavailable, naming model station times", "station", c.display.tideStationID, "err", err)
+		} else {
+			matchDisplayTimes(preds, predictionsFromResponse(shown))
+		}
+	}
+	return preds, nil
+}
+
+// maxDisplayShift bounds how far apart the same extreme can land at the two
+// stations. Extremes of one type are ~12h apart, so the nearest within 3h
+// is unambiguous; the river-to-ocean lag measured 2026-11-29 was ~50 min.
+const maxDisplayShift = 3 * time.Hour
+
+// matchDisplayTimes sets each prediction's DisplayTime to the nearest
+// display extreme of the same type within maxDisplayShift.
+func matchDisplayTimes(preds, display []models.TidePrediction) {
+	for i := range preds {
+		var best *time.Time
+		bestGap := maxDisplayShift + 1
+		for j := range display {
+			if display[j].Type != preds[i].Type {
+				continue
+			}
+			gap := display[j].Time.Sub(preds[i].Time)
+			if gap < 0 {
+				gap = -gap
+			}
+			if gap <= maxDisplayShift && gap < bestGap {
+				t := display[j].Time
+				best, bestGap = &t, gap
+			}
+		}
+		preds[i].DisplayTime = best
+	}
 }
 
 // fetchPredictions performs the raw predictions request for the given

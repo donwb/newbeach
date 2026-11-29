@@ -137,6 +137,33 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
 - Use `TIMESTAMPTZ` for all timestamps
 - Connection via `DATABASE_URL` environment variable
 
+## Tide stations
+
+- **Two stations, on purpose (2026-11-29).** `NOAA_TIDE_STATION` is the prediction
+  model's calibration clock; `NOAA_DISPLAY_TIDE_STATION` (default `8721120`, Daytona
+  Beach Shores, Sunglow Pier, oceanside) is what anyone *sees*. Prod's model station
+  `8721164` "New Smyrna Beach" sits in the Indian River North and runs ~50 min behind the
+  beach at about two-thirds the range (11/29: high 12:34pm / 3.0 ft vs Sunglow 11:43am /
+  4.6 ft, Trident 11:25am). Ponce Inlet South `8721147` is an inlet gauge, ~25 min behind.
+  A New Smyrna reader caught the hour by email; Surfline made the same mistake with
+  "Ponce Inlet Inside" for years. **Never show users a river or inlet gauge.**
+- The March 2026 switch to `8721147` (2bebcba) never reached prod: the live spec still
+  said `8721164`, and the August spec sync wrote that back into the repo. Env values set
+  in the live spec beat the repo file. Check the live spec, not `.do/app.yaml`.
+- **The model stays on `8721164` for now.** Leads, lags, thresholds and cutoffs are learned
+  against whatever station it's given, but the fall-review constants (45-min
+  "high around the open" window, 2.5h evening reach, peak + 4.5h posted-at-open reopen,
+  `likelyHoldReach`, `highWaterReopen`) were measured by hand on `8721164` peak times.
+  Moving the model needs the county fixture regenerated on the ocean station and those
+  re-measured with the walk-forward. That's step 2, not done yet.
+- How the copy stays honest meanwhile: the model client is built `WithDisplayTimes(display)`,
+  which tags each extreme with its ocean counterpart (`TidePrediction.DisplayTime`, nearest
+  same-type extreme within 3h). Copy that **names a high tide** uses `namedAt` (ramp
+  "around the ~X high tide", city "could shut on the ~X high", the possible-band quote,
+  pre-open holds, the weekend peak clause). Closure and reopen *times* ("possible around
+  1:30pm", "back open by 5pm") stay on model timing: they're learned county behavior, not
+  tide times. The outlook's `tide` echo stays the model station's numbers.
+
 ## Prediction ("Outlook")
 
 - `api/internal/predict` learns per-ramp tide-closure behavior from `ramp_status_history`
@@ -585,7 +612,8 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
 | `LOG_LEVEL` | API, Ingester | Logging verbosity (default: info) |
 | `PORT` | API | HTTP listen port (default: 8080) |
 | `WEBCAM_URL` | API | Configurable webcam image URL |
-| `NOAA_TIDE_STATION` | API | NOAA tide station ID (code default: 8721147; **prod runs 8721164** per `.do/app.yaml` — a different height scale, which is why prediction cutoffs are learned, not hard-coded) |
+| `NOAA_TIDE_STATION` | API, prediction | The prediction model's tide station, a calibration clock never shown to users (code default: 8721147; **prod runs 8721164**, a river gauge — see Tide stations — a different height scale, which is why prediction cutoffs are learned, not hard-coded) |
+| `NOAA_DISPLAY_TIDE_STATION` | API | Oceanside station for every tide users see — `/tides`, `/api/v2/tides`, the chart, TRMNL, and the "~X high tide" a closure line names (default `8721120`, Daytona Beach Shores). See Tide stations |
 | `NOAA_TEMP_STATIONS` | API | Comma-separated NOAA temp station IDs |
 | `NDBC_STATION` | Conditions logger, prediction | NDBC wave buoy ID (default: 41113, Ponce Inlet) |
 | `PREDICT_WAVES_ENABLED` | API | Set `false` to serve tide-only outlooks (wave series keeps accumulating) |

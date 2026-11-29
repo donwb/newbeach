@@ -301,7 +301,7 @@ func peakClause(facts dayFacts) string {
 	if p == nil {
 		return "on the high tide"
 	}
-	return "around the ~" + fmtClock(roundNearest30(p.Time)) + " high tide"
+	return "around the ~" + fmtClock(roundNearest30(namedAt(*p))) + " high tide"
 }
 
 // roundTo5 rounds a measurement to the nearest 5 — the numeric version of the

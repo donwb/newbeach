@@ -78,6 +78,15 @@ func main() {
 		tideStation = "8721147"
 	}
 
+	// What users see — tide times, heights, the chart, the high a closure
+	// line names — comes from an oceanside station. The model's station
+	// above is a calibration clock (prod: 8721164, in the Indian River North,
+	// ~50 min behind the beach); see CLAUDE.md, Tide stations.
+	displayTideStation := os.Getenv("NOAA_DISPLAY_TIDE_STATION")
+	if displayTideStation == "" {
+		displayTideStation = "8721120" // Daytona Beach Shores (Sunglow Pier)
+	}
+
 	tempStationsStr := os.Getenv("NOAA_TEMP_STATIONS")
 	if tempStationsStr == "" {
 		tempStationsStr = "8721604,8720218"
@@ -163,6 +172,9 @@ func main() {
 
 	// Create NOAA client.
 	noaaClient := noaa.NewClient(tideStation, tempStations)
+	displayTides := noaa.NewClient(displayTideStation, tempStations)
+	noaaClient.WithDisplayTimes(displayTides)
+	slog.Info("tide stations", "model", tideStation, "display", displayTideStation)
 
 	// Create NWS weather client. Shares NWS_BASE_URL with the forecast
 	// client so the droplet-proxy contingency covers every NWS fetch.
@@ -268,7 +280,7 @@ func main() {
 	} else {
 		slog.Info("widget push disabled")
 	}
-	handlers.RegisterRoutes(e, pool, noaaClient, weatherClient, videoRefresher, ing, outlookSvc, weekendSvc, chatRunner, widgetNotifier, widgetBundleID, ndbcStation, waterLevelStations)
+	handlers.RegisterRoutes(e, pool, displayTides, noaaClient, weatherClient, videoRefresher, ing, outlookSvc, weekendSvc, chatRunner, widgetNotifier, widgetBundleID, ndbcStation, waterLevelStations)
 
 	// Serve static website files from the filesystem, after API routes so the
 	// CORS and logging middleware registered there wrap static responses too.

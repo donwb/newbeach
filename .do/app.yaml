@@ -67,6 +67,9 @@ services:
       - key: NOAA_TIDE_STATION
         scope: RUN_AND_BUILD_TIME
         value: "8721164"
+      - key: NOAA_DISPLAY_TIDE_STATION
+        scope: RUN_AND_BUILD_TIME
+        value: "8721120"
       - key: NOAA_TEMP_STATIONS
         scope: RUN_AND_BUILD_TIME
         value: "8721604,8720218"
