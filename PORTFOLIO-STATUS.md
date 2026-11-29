@@ -5,7 +5,7 @@ repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
 last_verified: 2026-11-29
-summary: All platforms live on 1.4 (iOS 46, tvOS 47); iOS + tvOS 1.4.1 (49) on TestFlight with cam stills and a LIVE/STILL indicator (web live with both); four of five cams live; cam watchdog (scripted self-heal, headless Claude escalation, email alerts) running on the Studio since 2026-11-25
+summary: All platforms live on 1.4 (iOS 46, tvOS 47); iOS + tvOS 1.4.1 (49) on TestFlight with cam stills and a LIVE/STILL indicator (web live with both); four of five cams live; cam watchdog (scripted self-heal, headless Claude escalation, email alerts) running on the Studio since 2026-11-25; tides shown to users moved from a river gauge to an oceanside station 2026-11-29
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
@@ -22,6 +22,8 @@ dispatches:
 ---
 
 ## Top open items
+0000. **Reply to the New Smyrna user who caught the tide station.** A draft is in the 2026-11-29 session. Oceanside tides went live that day (d8b094d).
+000a. **Step 2: move the prediction model off the river gauge.** Users now see 8721120 (Daytona Beach Shores, oceanside), but the model still trains on 8721164 (Indian River North, ~50 min late). Regenerate the county fixture on 8721120 and re-measure the hand-set timing constants with the walk-forward (CLAUDE.md, Tide stations).
 000. **Watch the fall prediction review (params v8, 11/12) in prod.** Check `GET /api/v2/admin/prediction/scorecard` across the next week or two and the pre-open copy on high-tide mornings. The open question is November: highs the model calls "possible" have held 55/57 ramp-mornings since 11/9, maybe because the beach is narrower after the storms. If December keeps doing that, revisit the recency-window threshold (tried 11/12, neutral overall). Re-run the assessment with `scripts/predict-assess.py` (CLAUDE.md, Prediction → fall review).
 00. **Check 1.4 (46, now in the store) on a real iPhone Duo.** Built on Xcode 27.1 (the Duo SDK), checked in all three poses on the 27.1 simulator. Open as a book, both board splits should sit on the hinge and the ramp detail panel should fit the screen. Closed, it's the iPhone board beside the system strip. Rotated open, it's one scrolling column. The trailing system strip shows only the clock and status: Beach has no `TabView`, so there's no tab rail to put there (expected). iOS now flights from `/Applications/Xcode copy.app` via `DEVELOPER_DIR` (CLAUDE.md, Apple Releases).
 0. **Watch the black-cam auto-switch on the Apple TV (1.4, in the store).** After 10 s of black picture (daytime only) the board should change to the next cam, and strip focus should follow. Built and unit-tested; not yet seen against a real county blackout.
