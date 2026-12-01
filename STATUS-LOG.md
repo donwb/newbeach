@@ -4,6 +4,7 @@ Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO
 
 ## 2026-12-01
 - 2026-12-01: Don asked for the overnight stills to start an hour earlier. Quiet hours widened from 11pm–6am to 10pm–6am (`QUIET_HOURS` default `22-6` in the restreamer and the watchdog); deployed to the Studio.
+- 2026-12-01 (later): Don asked whether streams should start only on demand, to stay off YouTube's radar, and whether we have consumption metrics. We had none. Turned on a JSON access log on the relay's Caddy (`/var/log/caddy/cams-access.log`, size-capped) to collect a week of who watches which cam before deciding. The Studio's SSH key is now authorized on the droplet.
 
 ## 2026-11-29
 - 2026-11-29 (later): A New Smyrna user emailed that our tides looked an hour off and suspected a river gauge. He was right. Prod's `NOAA_TIDE_STATION` is 8721164 "New Smyrna Beach", in the Indian River North: high 12:34pm / 3.0 ft vs Daytona Beach Shores (Sunglow Pier, oceanside) 11:43am / 4.6 ft. The March switch to 8721147 never reached prod (the live spec kept 8721164 and the August sync copied it back). Step 1 shipped: every tide users see (`/tides`, `/api/v2/tides`, the chart, TRMNL) now comes from `NOAA_DISPLAY_TIDE_STATION` (default 8721120). Copy that names a high ("around the ~X high tide") quotes the ocean time via `DisplayTime`/`namedAt`. The model stays on 8721164 until step 2 (fixture regen on the ocean station + re-measuring the fall-review constants).

@@ -74,9 +74,10 @@ Key properties:
 | launchd job | `~/Library/LaunchAgents/com.donwb.cam-restreamer.plist` (source: `scripts/com.donwb.cam-restreamer.plist`) |
 | Studio config/secrets | `~/.cam-restreamer.env` (API_KEY, RELAY_HOST, RELAY_PUB_PASS, YTDLP_COOKIES) |
 | Studio logs | `~/Library/Logs/cam-restreamer/<cam-id>.log` + `/tmp/cam-restreamer.launchd.log` — per-cam logs copy-truncate to `<cam-id>.log.1` past `LOG_MAX_MB` (64) |
-| Relay droplet | `beach-cam-relay`, DO nyc3, 68.183.149.152 (ssh root@, ProMax key) |
+| Relay droplet | `beach-cam-relay`, DO nyc3, 68.183.149.152 (ssh root@, ProMax key; the Studio's key added 2026-12-01) |
 | MediaMTX config (incl. publisher password) | droplet `/opt/mediamtx/mediamtx.yml`, service `mediamtx` |
 | TLS / hostname | droplet `/etc/caddy/Caddyfile`, service `caddy`; serves `cams.donwb.com` + `68-183-149-152.sslip.io` fallback |
+| Viewer access log | droplet `/var/log/caddy/cams-access.log` (JSON, added 2026-12-01; `log` block on the `cams.donwb.com` site, rolls at 50 MiB × 10 files, kept 90 days). Every playlist and segment request with client IP and user agent — the only record of who watches which cam. Also contains `/erddap/*` fetches and the API health poller's probes; filter those out. Pre-change Caddyfile: `/etc/caddy/Caddyfile.bak-2026-12-01`. |
 | ERDDAP wave proxy | same Caddyfile, `handle /erddap/*` → `coastwatch.pfeg.noaa.gov` (added 2026-08-18) — the beach API fetches NDBC buoy wave data through it because NOAA tarpits the app's DO egress IP; see `NDBC_ERDDAP_URL` in the main CLAUDE.md. Removing this route silently starves the wave-aware prediction model. |
 | Camera roster | `cameras` table; `GET /api/v2/cameras` (public), admin endpoints under `/api/v2/admin/cameras` |
 | Health hook script | droplet `/opt/mediamtx/health-hook.sh` (holds the `CAM_HOOK_KEY` value) |
