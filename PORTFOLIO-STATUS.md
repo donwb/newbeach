@@ -4,7 +4,7 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 summary: All platforms live on 1.4 (iOS 46, tvOS 47); iOS + tvOS 1.4.1 (49) on TestFlight with cam stills and a LIVE/STILL indicator (web live with both); four of five cams live; cam watchdog (scripted self-heal, headless Claude escalation, email alerts) running on the Studio since 2026-11-25; tides shown to users moved from a river gauge to an oceanside station 2026-11-29
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
@@ -40,7 +40,7 @@ dispatches:
 
 ## Blockers & risks
 - **Ormond-by-the-Sea cam is dead at the county end** (2026-11-23): black thumbnail, and its video freezes within a minute of connecting. The October flapping was the restreamer re-resolving that frozen feed every ~90 s. Since 2026-11-23 a stream that dies inside 3 minutes backs off (2 → 30 min), so it stays offline quietly and viewers get the dark still. If the county replaces the broadcast, follow the new-video-ID playbook in `docs/CAM-RELAY.md`.
-- **YouTube can refuse the home IP.** Media segments 403'd on 38.59.7.224 from 2026-11-20 until Wire3 rotated the address; stills cover viewers when it happens. Mitigations in place: quiet hours (no pulls 11pm–6am), the short-stream backoff, IPv4 only.
+- **YouTube can refuse the home IP.** Media segments 403'd on 38.59.7.224 from 2026-11-20 until Wire3 rotated the address; stills cover viewers when it happens. Mitigations in place: quiet hours (no pulls 10pm–6am), the short-stream backoff, IPv4 only.
 - **NSB cam came back 2026-10-01** after being dark upstream since 9/19 (county encoder). Nothing was migrated; the restreamer self-recovered as designed. Keep the Ormond playbook (new ID → migration → deploy) for the day a broadcast goes private or is replaced.
 - **Cams depend on the home Mac Studio** (residential IP restreaming to the cams.donwb.com relay), which is a single point of failure. It has had sleep outages. Runbook: `docs/CAM-RELAY.md`.
 - **The county rotates YouTube broadcast IDs without notice.** Ormond Beach has rotated twice: fixed by migration 013 and back since 2026-09-16. Expect it to happen again.

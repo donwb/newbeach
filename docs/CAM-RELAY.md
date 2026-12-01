@@ -54,8 +54,8 @@ Key properties:
   that fails to *resolve* at all (offline broadcast, bot-checked) backs off
   exponentially, 2 min doubling to a 30 min cap — hammering YouTube's player
   API every 2 min from one IP is what drew the Aug 2026 bot-wall.
-- **Quiet hours: no live video 11pm–6am local** (`QUIET_HOURS`, default `23-6`,
-  empty = around the clock; set it in `~/.cam-restreamer.env`). At 23:00 the
+- **Quiet hours: no live video 10pm–6am local** (`QUIET_HOURS`, default `22-6`,
+  empty = around the clock; set it in `~/.cam-restreamer.env`). At 22:00 the
   supervisor stops every pipeline (checked each minute) and sleeps until 06:00,
   then fetches the roster and starts fresh. Nothing touches YouTube overnight. The
   relay goes dark, the health poller marks each cam `online: false`, and clients

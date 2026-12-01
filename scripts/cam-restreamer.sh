@@ -49,12 +49,12 @@
 #                   confirm you're not a bot"), so without cookies a dropped
 #                   pipeline can never re-resolve its stream.
 #   QUIET_HOURS     local-time window with no live video, "START-END" in whole
-#                   hours (default 23-6; empty = stream around the clock).
+#                   hours (default 22-6; empty = stream around the clock).
 #                   Every pipeline stops and nothing touches YouTube; the
 #                   relay goes dark, the API's health poller marks the cams
 #                   offline, and clients fall back to the still (`still_url`).
 #                   Why: 2026-11-20 YouTube refused media to the home IP for
-#                   days. Seven fewer hours of five round-the-clock pulls is
+#                   days. Eight fewer hours of five round-the-clock pulls is
 #                   less of the pattern that got it blocked, and nobody needs
 #                   live video of a dark beach at 3am.
 #
@@ -85,7 +85,7 @@ ROSTER_REFRESH=21600 # full roster re-fetch + clean restart (6h)
 RELAY_CHECK_TICKS=1  # relay liveness probe every N watchdog ticks (15s; our relay, never YouTube)
 RELAY_DEAD_CHECKS=3  # consecutive probe misses before declaring half-open
 LOG_MAX_MB=64        # copy-truncate a camera log past this size (keeps one .1)
-QUIET_HOURS="${QUIET_HOURS-23-6}"  # no live video in this local window (see header)
+QUIET_HOURS="${QUIET_HOURS-22-6}"  # no live video in this local window (see header)
 QUIET_TICK=60        # how often the running loop checks for the window opening
 
 mkdir -p "$LOG_DIR"
