@@ -479,16 +479,6 @@ func TestBacktestSurgeCounty(t *testing.T) {
 	t.Logf("surge: %+v  waves: %+v  persistence: %+v", *params.Surge, *params.Waves, params.Persistence)
 }
 
-// statusAt is a ramp's status (and since when) at t, from its ascending
-// history.
-func statusAt(events []models.StatusEvent, t time.Time) (string, time.Time, bool) {
-	i := sort.Search(len(events), func(i int) bool { return events[i].RecordedAt.After(t) })
-	if i == 0 {
-		return "", time.Time{}, false
-	}
-	return events[i-1].AccessStatus, events[i-1].RecordedAt, true
-}
-
 // latestWave is the newest buoy observation at or before t — what the
 // live outlook would have read.
 func latestWave(waves []models.WaveSample, t time.Time) *models.WaveSample {

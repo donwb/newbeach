@@ -740,6 +740,7 @@ func Train(historyByRamp map[string][]models.StatusEvent, preds []models.TidePre
 		}
 	}
 
+	params.OpenHold = trainOpenHold(historyByRamp, preds, params, excl, now)
 	params.Waves = trainWaveParams(wavePool)
 	params.Persistence = trainPersistParams(persistPool)
 

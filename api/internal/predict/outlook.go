@@ -958,6 +958,11 @@ func BuildOutlook(now time.Time, ramps []models.RampStatusWithSince, params Para
 			}
 			ro.Headline, ro.Detail, ro.Reopen = beforeOpenText(season, sched)
 			tideHold := riskPeak != nil && riskRank(risk) >= 1 && heldAtOpen(*riskPeak, risk, rp, *sched.OpensAt)
+			// A "possible" high only earns the warning while such highs
+			// have actually been holding ramps lately (see openhold.go).
+			if risk == RiskPossible && !params.possibleHoldsOpen() {
+				tideHold = false
+			}
 			if riskPeak != nil && riskRank(risk) >= 1 && (tideHold || highWaterHold(surge)) {
 				until := forTheDay(highWaterReopen(openLateUntil(*riskPeak, rp, *sched.OpensAt), water, *sched.OpensAt, surge), storm, sched)
 				if until.After(sched.OpensAt.Add(15 * time.Minute)) {

@@ -96,7 +96,7 @@ func TestAssessDump(t *testing.T) {
 		for id, rp := range params.Ramps {
 			out.put("params", map[string]any{"day": day, "ramp": id, "th": rp.ThresholdFt, "lead": rp.LeadMin, "lag": rp.LagMin, "rate": rp.CloseRate, "n": rp.NClosures})
 		}
-		out.put("params", map[string]any{"day": day, "ramp": "_county", "hard_open": params.HardOpenFt, "hard_close": params.HardCloseFt, "close_off": params.DayCloseOffsetMin, "waves": params.Waves, "persist": params.Persistence, "surge": params.Surge})
+		out.put("params", map[string]any{"day": day, "ramp": "_county", "hard_open": params.HardOpenFt, "hard_close": params.HardCloseFt, "close_off": params.DayCloseOffsetMin, "waves": params.Waves, "persist": params.Persistence, "open_hold": params.OpenHold, "surge": params.Surge})
 
 		sc := BuildScorecard(d, history, nil, params, hilo, waves, levels, nil)
 		for _, rg := range sc.Ramps {

@@ -176,7 +176,7 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   peak misses 46 → 39 and grade score 0.910 → 0.915; 9am outlook 0.905 → 0.907, 1pm
   0.926 → 0.932; reopen quote error 1.29 → 1.13h (>90 min late 21% → 16%); pre-open
   warning caught 772 → 778 of 913 held mornings but flagged 1171 → 1256 (precision 0.66
-  → 0.62, the extra flags are summer). It is a better clock, not a different model:
+  → 0.62, the extra flags are summer; the "possible" gate below then took it to 0.74). It is a better clock, not a different model:
   **12/6 itself would still have been warned** ("until ~9:30am" instead of "~11am") —
   off-season, a high about an hour before a sunrise open has held most ramps.
 - **Params know their station.** The blob records `station`; serving refuses one learned
@@ -324,6 +324,19 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   open; closures the county posts at the open *after* the peak get peak + 4.5h
   (`postedAtOpenReopen`) instead of the low-tide fallback that ran ~5h off. Walk-forward:
   64% of held-at-open mornings caught (0% before), 42% of flags held.
+- **The pre-open "possible" gate (2026-12-06, params v11, `predict/openhold.go`).** A
+  "possible" high around the open earned the "could keep it closed" warning 73–79% of the
+  time in fall and winter and 6% in summer (17 of 264 flagged ramp-mornings). The reason
+  isn't modeled, so nothing is hard-coded by month: the trainer measures the trailing 21
+  days — ramp-mornings with a "possible" high in the hold window, and how many stood
+  tide-closed 20 min after the open — into `open_hold {possible_rate, n_samples}`, and
+  serving drops the warning for "possible" highs while the rate is under 0.25
+  (`openHoldMinRate`). Fewer than 20 such mornings = unknown = warn as before (the normal
+  state Oct–Dec, when nearly every flagged high is "likely"). "Likely" highs and
+  high-water mornings are never gated. Walk-forward May–Dec: warnings 1256 → 1037 for 9
+  fewer held mornings caught (778 → 769 of 913), precision 0.62 → 0.74. **It does not
+  touch a morning like 12/6** (off-season, "likely", a rule that has been right four
+  times in five).
 - **High-water reopen floor (2026-09-26).** The reopen estimate (`reopenEstimate`) mirrors the
   closure around the peak; on 1 ft-water mornings the county held closures posted at the 8am
   open ~3–4.5h past the peak while the mirror said ~1h (9/24–26). `highWaterReopen`: anomaly

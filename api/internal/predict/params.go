@@ -34,8 +34,9 @@ const SettingsKey = "prediction_params"
 // quarantines days a ramp never opened (plain CLOSED past the open); v9
 // learns the current season's recent end-of-day offset (DayCloseOffsetBySeason);
 // v10 records the tide station the blob was learned on (Station) and moves
-// the training window and risk band to the ocean station's clock and scale.
-const paramsVersion = 10
+// the training window and risk band to the ocean station's clock and scale;
+// v11 learns the recent pre-open hold rate for "possible" highs (OpenHold).
+const paramsVersion = 11
 
 // RampParams captures one ramp's learned tide-closure behavior.
 type RampParams struct {
@@ -116,6 +117,11 @@ type Params struct {
 	// mostly closes again). Nil until training has enough labeled pairs —
 	// and nil always means "behave exactly as the memoryless model".
 	Persistence *PersistenceParams `json:"persistence,omitempty"`
+
+	// OpenHold is how often a "possible" high around the morning open has
+	// held ramps shut lately (see openhold.go). Nil = not enough recent
+	// mornings to say, and the pre-open warning fires as it always did.
+	OpenHold *OpenHoldParams `json:"open_hold,omitempty"`
 
 	// Surge is the per-gauge water-level baseline (see surge.go). When set,
 	// every peak height in this blob — thresholds, hard cutoffs, the pools
