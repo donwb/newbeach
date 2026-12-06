@@ -7,6 +7,11 @@ Produce the dump with the build-tagged harness in api/internal/predict/assess_te
       ASSESS_DIR=/tmp/assess go test -tags assess -run TestAssessDump -count=1 ./internal/predict/
     python3 scripts/predict-assess.py /tmp/assess
 
+The harness runs on the model's tide station; ASSESS_STATION=<id> runs it on
+another station's hilo fixture (cmd/gen-county-fixture -hilo-only <id>), which
+is how the 2026-12-06 move from the river gauge to the ocean station was
+compared.
+
 Tables: walk-forward peak grades (nightly retrain), served 9am/1pm day-level
 calls, the pre-open "could keep it closed" warning vs ramps actually shut at
 the open, and reopen quotes for closed ramps. Buckets are months, then

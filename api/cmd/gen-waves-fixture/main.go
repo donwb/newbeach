@@ -27,7 +27,7 @@ func main() {
 	client := conditions.NewNDBCClient("41113")
 
 	start := time.Date(2026, 3, 9, 0, 0, 0, 0, time.UTC)
-	end := time.Date(2026, 11, 12, 5, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 6, 5, 0, 0, 0, time.UTC)
 
 	var existing []models.WaveSample
 	if raw, err := os.ReadFile("internal/predict/testdata/waves.json"); err == nil {

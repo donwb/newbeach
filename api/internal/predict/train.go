@@ -21,9 +21,9 @@ const (
 	peakMatchWindow = 4 * time.Hour
 
 	// Threshold candidates are scanned over this clamped range (ft MLLW,
-	// station-8721147 scale) when the peak distribution can't provide one.
-	minThresholdFt = 1.5
-	maxThresholdFt = 4.5
+	// station-8721120 scale) when the peak distribution can't provide one.
+	minThresholdFt = 3.0
+	maxThresholdFt = 6.0
 
 	// Wave-regime learning guards: the pool must be at least this big to
 	// learn anything, each regime needs this many labeled peaks to earn a
@@ -90,8 +90,10 @@ func closureEvents(events []models.StatusEvent) []closureEvent {
 }
 
 // tidePeaks filters hilo predictions down to high-tide peaks with heights,
-// keeping only those within the county's plausible driving day (7am–8pm ET) —
-// overnight peaks can't cause an observable closure.
+// keeping only those within the county's plausible driving day — overnight
+// peaks can't cause an observable closure. 6am–7pm ET on the ocean station's
+// clock (the 7am–8pm window the river gauge used, ~57 min behind the beach;
+// 5:30–7, 6–6:30 and 6:30–7:30 graded no better, 7–8 worse).
 func tidePeaks(preds []models.TidePrediction) []models.TidePrediction {
 	var peaks []models.TidePrediction
 	for _, p := range preds {
@@ -108,7 +110,7 @@ func isDaytimePeak(p models.TidePrediction) bool {
 		return false
 	}
 	h := p.Time.In(eastern).Hour()
-	return h >= 7 && h < 20
+	return h >= 6 && h < 19
 }
 
 // labelPeaks marks, for each daytime peak, whether the ramp was tide-closed
@@ -596,7 +598,7 @@ func Train(historyByRamp map[string][]models.StatusEvent, preds []models.TidePre
 	peaks := tidePeaks(preds)
 
 	// County-wide hard cutoffs from the peak distribution (see Params).
-	// P05/P97 reproduce the original 2.0/3.5 ft analysis on station 8721147
+	// P05/P97 reproduced the original 2.0/3.5 ft analysis on station 8721147
 	// and rescale automatically on any other configured station.
 	if len(peaks) >= 40 {
 		params.HardOpenFt = math.Round(peakQuantile(peaks, 0.05)*100) / 100

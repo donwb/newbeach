@@ -52,8 +52,13 @@ func (c *Client) WithDisplayTimes(display *Client) {
 	}
 }
 
+// TideStation is the station ID this client's tide predictions come from.
+func (c *Client) TideStation() string {
+	return c.tideStationID
+}
+
 // NewClient creates a NOAA API client.
-//   - tideStation is the NOAA station ID used for tide predictions (e.g. "8721147").
+//   - tideStation is the NOAA station ID used for tide predictions (e.g. "8721120").
 //   - tempStations is a slice of NOAA station IDs used for water temperature readings.
 func NewClient(tideStation string, tempStations []string) *Client {
 	return &Client{
@@ -102,8 +107,9 @@ func (c *Client) FetchTidePredictionsRange(ctx context.Context, begin, end time.
 	}
 	preds := predictionsFromResponse(noaaResp)
 	if c.display != nil {
-		// A day of margin either side: the display station leads by ~50 min,
-		// so a model extreme just after midnight matches one the day before.
+		// A day of margin either side: an oceanside display station leads a
+		// river gauge by ~an hour, so a model extreme just after midnight
+		// matches one the day before.
 		// Best-effort — without it, copy names the model's own times.
 		shown, err := c.display.fetchPredictionsCached(ctx, "hilo", begin.AddDate(0, 0, -1), end.AddDate(0, 0, 1))
 		if err != nil {
@@ -117,7 +123,7 @@ func (c *Client) FetchTidePredictionsRange(ctx context.Context, begin, end time.
 
 // maxDisplayShift bounds how far apart the same extreme can land at the two
 // stations. Extremes of one type are ~12h apart, so the nearest within 3h
-// is unambiguous; the river-to-ocean lag measured 2026-11-29 was ~50 min.
+// is unambiguous; the river-to-ocean lag (8721164 vs 8721120) is ~57 min.
 const maxDisplayShift = 3 * time.Hour
 
 // matchDisplayTimes sets each prediction's DisplayTime to the nearest

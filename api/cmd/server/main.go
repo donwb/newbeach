@@ -73,15 +73,24 @@ func main() {
 		port = "8080"
 	}
 
+	// The prediction model's tide station. Its thresholds, leads and lags are
+	// learned on whatever station this names, but the hand-measured timing
+	// rules in internal/predict (the pre-open window, the evening reach, the
+	// reopen quotes) are on the ocean station's clock — a river or inlet
+	// gauge runs up to an hour behind the beach. See CLAUDE.md, Tide stations.
 	tideStation := os.Getenv("NOAA_TIDE_STATION")
 	if tideStation == "" {
-		tideStation = "8721147"
+		tideStation = predict.ModelTideStation
+	}
+	if tideStation != predict.ModelTideStation {
+		slog.Warn("NOAA_TIDE_STATION is not the station the prediction timing rules were measured on; outlook times will be skewed",
+			"configured", tideStation, "measured_on", predict.ModelTideStation)
 	}
 
 	// What users see — tide times, heights, the chart, the high a closure
-	// line names — comes from an oceanside station. The model's station
-	// above is a calibration clock (prod: 8721164, in the Indian River North,
-	// ~50 min behind the beach); see CLAUDE.md, Tide stations.
+	// line names — comes from an oceanside station: the same one the model
+	// runs on since 2026-12-06, kept separately configurable so the model
+	// can never drag the displayed tides onto a river gauge again.
 	displayTideStation := os.Getenv("NOAA_DISPLAY_TIDE_STATION")
 	if displayTideStation == "" {
 		displayTideStation = "8721120" // Daytona Beach Shores (Sunglow Pier)

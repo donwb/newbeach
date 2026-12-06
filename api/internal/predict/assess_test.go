@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,13 +33,23 @@ func (a *assessOut) put(name string, v any) {
 	a.w[name].WriteByte('\n')
 }
 
+// assessHilo is the hilo fixture to assess on: the model's station unless
+// ASSESS_STATION names another checked-in one (e.g. 8721164, the river gauge
+// the model ran on until 2026-12, for a side-by-side).
+func assessHilo() string {
+	if s := os.Getenv("ASSESS_STATION"); s != "" {
+		return "testdata/hilo_" + s + ".json"
+	}
+	return countyHilo
+}
+
 func TestAssessDump(t *testing.T) {
 	dir := os.Getenv("ASSESS_DIR")
 	if dir == "" {
 		t.Skip("ASSESS_DIR not set")
 	}
 	history := loadHistoryFile(t, "testdata/history_county.json")
-	hilo := loadHiloFile(t, "testdata/hilo_8721164.json")
+	hilo := loadHiloFile(t, assessHilo())
 	waves := loadWavesFixture(t)
 	sortWaveSamples(waves)
 	levels := loadLevelsFixture(t)
@@ -69,7 +80,7 @@ func TestAssessDump(t *testing.T) {
 	if s := os.Getenv("ASSESS_FROM"); s != "" {
 		from, _ = time.ParseInLocation("2006-01-02", s, eastern)
 	}
-	to := time.Date(2026, 11, 12, 0, 0, 0, 0, eastern)
+	to := time.Date(2026, 12, 6, 0, 0, 0, 0, eastern)
 
 	// Stale days as the final trainer sees them.
 	excl := findExclusions(history, to, nil)
@@ -136,6 +147,7 @@ func TestAssessDump(t *testing.T) {
 					"headline": ro.Headline, "detail": ro.Detail, "first_close": firstClose,
 					"quoted_close": ro.quotedClose, "open_late": ro.openLate, "window": ro.Window,
 					"opens": sched.OpensAt, "closes": sched.ClosesAt, "stale": excl.excluded(id, d),
+					"tide_risk": ro.tideRisk, "risk_peak": ro.tideRiskPeakAt,
 				}
 				if ol.Surge != nil {
 					rec["surge"] = ol.Surge.AnomalyFt
@@ -199,18 +211,23 @@ func TestAssessDump(t *testing.T) {
 	}
 }
 
-// TestAssessCopy prints the served copy for a few instants (ASSESS_COPY=1).
+// TestAssessCopy prints the served copy for a few instants (ASSESS_COPY=1),
+// or for the ones named: ASSESS_COPY="2026-12-05 21:00,2026-12-06 05:30".
 func TestAssessCopy(t *testing.T) {
 	if os.Getenv("ASSESS_COPY") == "" {
 		t.Skip()
 	}
 	history := loadHistoryFile(t, "testdata/history_county.json")
-	hilo := loadHiloFile(t, "testdata/hilo_8721164.json")
+	hilo := loadHiloFile(t, assessHilo())
 	waves := loadWavesFixture(t)
 	sortWaveSamples(waves)
 	levels := loadLevelsFixture(t)
-	ids := []string{"NS-141", "NS-106", "DB-041", "OB-036", "PI-097"}
-	for _, s := range []string{"2026-10-19 06:30", "2026-10-19 09:30", "2026-10-26 06:30", "2026-10-26 09:00", "2026-11-10 05:15", "2026-11-08 13:00", "2026-10-12 06:30"} {
+	ids := []string{"NS-141", "NS-106", "DB-041", "DBS-075", "OB-036", "PI-097"}
+	instants := []string{"2026-10-19 06:30", "2026-10-19 09:30", "2026-10-26 06:30", "2026-10-26 09:00", "2026-11-10 05:15", "2026-11-08 13:00", "2026-10-12 06:30"}
+	if v := os.Getenv("ASSESS_COPY"); strings.Contains(v, "-") {
+		instants = strings.Split(v, ",")
+	}
+	for _, s := range instants {
 		now, _ := time.ParseInLocation("2006-01-02 15:04", s, eastern)
 		day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, eastern)
 		params := Train(history, hilo, waves, levels, day, nil)

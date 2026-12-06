@@ -11,10 +11,12 @@ type TidePrediction struct {
 	Height *float64  `json:"height,omitempty"`
 
 	// DisplayTime is when the same extreme arrives at the oceanside display
-	// station (NOAA_DISPLAY_TIDE_STATION), set when the predictions come from
-	// the model's station. The model's station (prod: 8721164, in the Indian
-	// River North) runs ~50 min behind the beach; the model is calibrated on
-	// it, but copy that names a high tide's clock time must name the beach's.
+	// station (NOAA_DISPLAY_TIDE_STATION), set only when the predictions
+	// come from a different station than that one. The model runs on the
+	// display station itself since 2026-12-06, so this is normally nil; it
+	// is the backstop for a deployment whose model station is a river or
+	// inlet gauge (prod ran 8721164, ~57 min behind the beach, until then):
+	// copy that names a high tide's clock time must name the beach's.
 	// Nil = name Time.
 	DisplayTime *time.Time `json:"-"`
 }

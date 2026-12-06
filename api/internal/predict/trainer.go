@@ -23,6 +23,10 @@ const (
 	// staleAfter forces a boot-time training run when the stored params are
 	// missing or older than this.
 	staleAfter = 48 * time.Hour
+
+	// bootTrainAttempts/bootTrainRetry bound the boot-time retries.
+	bootTrainAttempts = 10
+	bootTrainRetry    = 2 * time.Minute
 )
 
 // Trainer recomputes the learned prediction parameters nightly and persists
@@ -60,7 +64,17 @@ func (t *Trainer) EnableWaterLevel(stations []string) {
 // Start runs the nightly training loop until ctx is cancelled. On boot it
 // trains immediately when the stored params are missing or stale.
 func (t *Trainer) Start(ctx context.Context) {
-	if t.paramsStale(ctx) {
+	// Serving may be waiting on this run (a blob from another tide station
+	// is refused, see LoadParams), so a boot-time failure — NOAA having a
+	// moment — is retried rather than left for the 03:30 run.
+	for attempt := 0; t.paramsStale(ctx) && attempt < bootTrainAttempts; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(bootTrainRetry):
+			}
+		}
 		t.train(ctx)
 	}
 
@@ -113,6 +127,11 @@ func (t *Trainer) paramsStale(ctx context.Context) bool {
 	// measured in (predicted vs. effective water height), so the switch
 	// only fully takes hold after a retrain — do it at boot.
 	if (p.Surge != nil) != (len(t.levelStations) > 0) {
+		return true
+	}
+	// A different tide station is a different height scale and clock;
+	// serving refuses the blob until this retrain replaces it (LoadParams).
+	if p.Station != t.noaa.TideStation() {
 		return true
 	}
 	return time.Since(p.ComputedAt) > staleAfter
@@ -188,6 +207,7 @@ func (t *Trainer) train(ctx context.Context) {
 	}
 
 	params := Train(history, preds, waves, levels, time.Now(), excludedDays)
+	params.Station = t.noaa.TideStation()
 
 	blob, err := json.Marshal(params)
 	if err != nil {
@@ -202,6 +222,7 @@ func (t *Trainer) train(ctx context.Context) {
 	t.logger.Info("training complete",
 		"duration", time.Since(start),
 		"ramps_learned", len(params.Ramps),
+		"tide_station", params.Station,
 		"default_threshold_ft", params.Default.ThresholdFt,
 		"wave_params_learned", params.Waves != nil,
 		"persistence_learned", params.Persistence != nil,

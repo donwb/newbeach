@@ -2,14 +2,11 @@ package predict
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/donwb/beach/api/internal/database"
 	"github.com/donwb/beach/api/internal/models"
@@ -276,25 +273,6 @@ func (s *Service) Ramps(ctx context.Context) ([]models.RampStatusWithSince, erro
 	return ramps, nil
 }
 
-// loadParams reads the learned params, falling back to defaults on any
-// problem — the same tolerance the outlook build has.
-func loadParams(ctx context.Context, pool *pgxpool.Pool, label string) Params {
-	params := Params{Default: DefaultParams}
-	raw, err := database.GetSetting(ctx, pool, SettingsKey)
-	if err != nil {
-		slog.Warn(label+": reading params, using defaults", "err", err)
-		return params
-	}
-	if raw == "" {
-		return params
-	}
-	if err := json.Unmarshal([]byte(raw), &params); err != nil {
-		slog.Warn(label+": unparseable params, using defaults", "err", err)
-		return Params{Default: DefaultParams}
-	}
-	return params
-}
-
 // OutlookAt answers "what does the engine say about this ramp at that
 // instant?" for today through atHorizonDays ahead. It gathers the same
 // inputs the live outlook uses — tides around the target date, the latest
@@ -321,7 +299,10 @@ func (s *Service) OutlookAt(ctx context.Context, accessID string, at time.Time) 
 		return nil, fmt.Errorf("%w: %s", ErrUnknownRamp, accessID)
 	}
 
-	params := loadParams(ctx, s.pool, "outlook-at")
+	params, err := LoadParams(ctx, s.pool, s.noaa.TideStation(), "outlook-at")
+	if err != nil {
+		return nil, err
+	}
 
 	// A day either side of the target: the falling limb behind it for a
 	// reopen, the evening highs ahead of it, and yesterday for the prior
@@ -563,7 +544,10 @@ func (s *Service) CityOutlookAt(ctx context.Context, city string, at time.Time) 
 		return nil, fmt.Errorf("%w: %s", ErrUnknownCity, city)
 	}
 
-	params := loadParams(ctx, s.pool, "city-at")
+	params, err := LoadParams(ctx, s.pool, s.noaa.TideStation(), "city-at")
+	if err != nil {
+		return nil, err
+	}
 	preds, err := s.noaa.FetchTidePredictionsRange(ctx, at.AddDate(0, 0, -1), at.AddDate(0, 0, 1))
 	if err != nil {
 		return nil, fmt.Errorf("fetching tide predictions: %w", err)

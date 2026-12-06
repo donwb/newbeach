@@ -66,7 +66,7 @@ services:
         value: "https://kubrick.htvapps.com/htv-prod-media.s3.amazonaws.com/images/dynamic/wesh/CAM13.jpg"
       - key: NOAA_TIDE_STATION
         scope: RUN_AND_BUILD_TIME
-        value: "8721164"
+        value: "8721120"
       - key: NOAA_DISPLAY_TIDE_STATION
         scope: RUN_AND_BUILD_TIME
         value: "8721120"

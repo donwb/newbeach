@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -141,14 +140,12 @@ func HandleAdminPredictionScorecard(pool *pgxpool.Pool, noaaClient *noaa.Client,
 			})
 		}
 
-		params := predict.Params{Default: predict.DefaultParams}
-		if raw, err := database.GetSetting(ctx, pool, predict.SettingsKey); err != nil {
-			slog.Warn("scorecard: reading params, using defaults", "err", err)
-		} else if raw != "" {
-			if err := json.Unmarshal([]byte(raw), &params); err != nil {
-				slog.Warn("scorecard: unparseable params, using defaults", "err", err)
-				params = predict.Params{Default: predict.DefaultParams}
-			}
+		params, err := predict.LoadParams(ctx, pool, noaaClient.TideStation(), "scorecard")
+		if err != nil {
+			slog.Warn("scorecard: params not ready", "err", err)
+			return c.JSON(http.StatusServiceUnavailable, map[string]string{
+				"error": "prediction params are retraining for a new tide station — try again in a minute",
+			})
 		}
 
 		ramps, err := database.GetRampsWithStatusSince(ctx, pool, "", "")

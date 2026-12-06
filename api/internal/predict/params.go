@@ -4,7 +4,24 @@
 // coarse windows, never precise promises.
 package predict
 
-import "time"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/donwb/beach/api/internal/database"
+)
+
+// ModelTideStation is the NOAA station the model is meant to run on:
+// 8721120, Daytona Beach Shores (Sunglow Pier), oceanside. Per-ramp
+// thresholds, leads and lags are learned on whatever station is configured,
+// but the hand-set timing constants in outlook.go were measured on this one.
+const ModelTideStation = "8721120"
 
 // SettingsKey is the settings-table key holding the learned parameters blob.
 const SettingsKey = "prediction_params"
@@ -15,8 +32,10 @@ const SettingsKey = "prediction_params"
 // prior (Persistence); v6 quarantines stale county-data days from labeling;
 // v7 learns thresholds on surge-adjusted water heights (Surge); v8 also
 // quarantines days a ramp never opened (plain CLOSED past the open); v9
-// learns the current season's recent end-of-day offset (DayCloseOffsetBySeason).
-const paramsVersion = 9
+// learns the current season's recent end-of-day offset (DayCloseOffsetBySeason);
+// v10 records the tide station the blob was learned on (Station) and moves
+// the training window and risk band to the ocean station's clock and scale.
+const paramsVersion = 10
 
 // RampParams captures one ramp's learned tide-closure behavior.
 type RampParams struct {
@@ -45,7 +64,16 @@ type RampParams struct {
 
 // Params is the full learned-parameters blob persisted to the settings table.
 type Params struct {
-	Version      int                   `json:"version"`
+	Version int `json:"version"`
+
+	// Station is the NOAA tide station these params were learned on. Every
+	// height in the blob is on that station's scale and every lead/lag on
+	// its clock, so a blob from another station is not a rough guide — it
+	// is wrong (ocean highs run ~1.4 ft over the river gauge's and ~57 min
+	// ahead). Serving refuses a mismatched blob (LoadParams) and the trainer
+	// retrains at boot.
+	Station string `json:"station,omitempty"`
+
 	ComputedAt   time.Time             `json:"computed_at"`
 	HistoryStart string                `json:"history_start"`
 	Default      RampParams            `json:"default"`
@@ -95,6 +123,43 @@ type Params struct {
 	// (predicted + anomaly), and serving must apply the same adjustment.
 	// Nil means predicted heights throughout.
 	Surge *SurgeParams `json:"surge,omitempty"`
+}
+
+// ErrParamsStation reports stored params learned on a different tide station
+// than the one configured — the window between flipping NOAA_TIDE_STATION
+// and the boot-time retrain finishing.
+var ErrParamsStation = errors.New("prediction params were learned on another tide station; retraining")
+
+// LoadParams reads the learned params for serving on station. A missing or
+// unreadable blob falls back to the defaults — the outlook must never fail
+// for want of training. A blob learned on another station is an error
+// instead: its numbers would be confidently wrong, so callers serve nothing
+// until the trainer catches up.
+func LoadParams(ctx context.Context, pool *pgxpool.Pool, station, label string) (Params, error) {
+	params := Params{Default: DefaultParams}
+	raw, err := database.GetSetting(ctx, pool, SettingsKey)
+	if err != nil {
+		slog.Warn(label+": reading params, using defaults", "err", err)
+		return params, nil
+	}
+	if raw == "" {
+		return params, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &params); err != nil {
+		slog.Warn(label+": unparseable params, using defaults", "err", err)
+		return Params{Default: DefaultParams}, nil
+	}
+	if !params.learnedOn(station) {
+		return Params{}, fmt.Errorf("%s: %w (stored %q, configured %q)", label, ErrParamsStation, params.Station, station)
+	}
+	return params, nil
+}
+
+// learnedOn reports whether the blob can serve station. A blob that predates
+// the Station field says nothing, and passes: the version bump that added
+// the field retrains it at boot.
+func (p Params) learnedOn(station string) bool {
+	return p.Station == "" || station == "" || p.Station == station
 }
 
 // PersistenceParams is the learned one-day persistence prior, expressed as
@@ -158,8 +223,8 @@ func (p Params) dayCloseOffset(t time.Time) time.Duration {
 }
 
 // hardOpen/hardClose return the learned cutoffs, falling back to the
-// station-8721147-scale constants from the original analysis when the blob
-// predates them (or no training has run).
+// station-8721120-scale constants when the blob predates them (or no
+// training has run).
 func (p Params) hardOpen() float64 {
 	if p.HardOpenFt > 0 {
 		return p.HardOpenFt
@@ -175,10 +240,11 @@ func (p Params) hardClose() float64 {
 }
 
 // DefaultParams are the county-wide fallbacks used before any training run
-// and for ramps with too few closures to learn from. Values come from the
-// initial analysis of Mar–Aug 2026 history.
+// and for ramps with too few closures to learn from: the medians across the
+// 27 ramps learned on station 8721120 (oceanside) through 2026 — the county
+// closes about an hour ahead of the ocean high and reopens about two after.
 var DefaultParams = RampParams{
-	ThresholdFt: 2.6,
-	LeadMin:     105,
-	LagMin:      80,
+	ThresholdFt: 4.0,
+	LeadMin:     70,
+	LagMin:      125,
 }

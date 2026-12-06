@@ -70,7 +70,7 @@ func main() {
 
 	station := os.Getenv("NOAA_TIDE_STATION")
 	if station == "" {
-		station = "8721147"
+		station = predict.ModelTideStation
 	}
 	noaaClient := noaa.NewClient(station, strings.Split("8721604,8720218", ","))
 	preds, err := noaaClient.FetchTidePredictionsRange(ctx, histStart, time.Now().AddDate(0, 0, 1))

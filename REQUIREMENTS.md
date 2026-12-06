@@ -128,7 +128,7 @@ The existing system is a monorepo (`donwb/beach`) containing:
 **Base URL:** `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter`
 
 **Tide predictions:**
-- Station: 8721147 (Ponce De Leon Inlet South — closest to NSB beach ramps)
+- Station: 8721120 (Daytona Beach Shores, Sunglow Pier — oceanside; river and inlet gauges run up to an hour behind the beach)
 - Product: predictions
 - Datum: MLLW
 - Timezone: lst_ldt (local) — parsed explicitly in America/New_York to avoid server timezone mismatch
@@ -842,7 +842,7 @@ services:
       - key: WEBCAM_URL
         value: "https://kubrick.htvapps.com/htv-prod-media.s3.amazonaws.com/images/dynamic/wesh/CAM13.jpg"
       - key: NOAA_TIDE_STATION
-        value: "8721147"
+        value: "8721120"
       - key: NOAA_TEMP_STATIONS
         value: "8721604,8720218"
 databases:

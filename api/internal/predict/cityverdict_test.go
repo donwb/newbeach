@@ -41,7 +41,7 @@ func TestCityVerdictAllOpenQuiet(t *testing.T) {
 	ramps[0].ShortName = &name
 	preds := []models.TidePrediction{h(et(1, 13, 0), 1.8)} // below hard open
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	require.Len(t, out.Cities, 1)
 
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
@@ -69,7 +69,7 @@ func TestCityVerdictAtRisk(t *testing.T) {
 	}
 	preds := []models.TidePrediction{h(et(1, 13, 0), 2.7)} // possible band
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 
 	assert.Equal(t, CityStateAllOpen, cv.State)
@@ -91,7 +91,7 @@ func TestCityVerdictFirstAroundMatchesRampCopy(t *testing.T) {
 	}
 	preds := []models.TidePrediction{h(et(1, 13, 0), 3.4)} // likely band
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 	require.Equal(t, RiskLikely, out.Ramps[0].Risk)
 
@@ -118,7 +118,7 @@ func TestCityVerdictSomeClosed(t *testing.T) {
 	ramps[0].ShortName = &name
 	preds := []models.TidePrediction{h(et(1, 13, 0), 2.7)}
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 
 	assert.Equal(t, CityStateSomeClosed, cv.State)
@@ -180,7 +180,7 @@ func TestCityVerdictNoneOpenHeadlines(t *testing.T) {
 				n := beachSt
 				tc.ramps[i].ShortName = &n
 			}
-			out := BuildOutlook(now, tc.ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+			out := BuildOutlook(now, tc.ramps, toyParams(), preds, nil, nil, nil)
 			cv := verdictFor(t, out, "ORMOND BEACH")
 			assert.Equal(t, CityStateSomeClosed, cv.State)
 			assert.Equal(t, tc.headline, cv.Headline)
@@ -199,7 +199,7 @@ func TestCityVerdictGolden(t *testing.T) {
 	}
 	preds := []models.TidePrediction{h(et(1, 13, 0), 1.8)}
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 
 	assert.Equal(t, CityStateGolden, cv.State)
@@ -207,7 +207,7 @@ func TestCityVerdictGolden(t *testing.T) {
 	assert.Equal(t, "All two open · gates close around 7pm", cv.Detail)
 
 	// An hour-minus out, the bucket coarsens instead of counting minutes.
-	out = BuildOutlook(et(1, 18, 5), ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out = BuildOutlook(et(1, 18, 5), ramps, toyParams(), preds, nil, nil, nil)
 	cv = verdictFor(t, out, "NEW SMYRNA BEACH")
 	assert.Equal(t, "Under an hour of driving left", cv.Headline)
 }
@@ -219,14 +219,14 @@ func TestCityVerdictOvernight(t *testing.T) {
 	preds := []models.TidePrediction{h(et(2, 13, 0), 1.8)}
 
 	// Evening, after the close: the schedule has rolled to tomorrow.
-	out := BuildOutlook(et(1, 21, 0), ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(et(1, 21, 0), ramps, toyParams(), preds, nil, nil, nil)
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 	assert.Equal(t, CityStateOvernight, cv.State)
 	assert.Equal(t, "Driving is done for the day", cv.Headline)
 	assert.Equal(t, "Every ramp reopens around 8am, once ramps are cleared for turtles", cv.Detail)
 
 	// Pre-dawn, before today's open: same state, morning voice.
-	out = BuildOutlook(et(1, 5, 0), ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out = BuildOutlook(et(1, 5, 0), ramps, toyParams(), preds, nil, nil, nil)
 	cv = verdictFor(t, out, "NEW SMYRNA BEACH")
 	assert.Equal(t, CityStateOvernight, cv.State)
 	assert.Equal(t, "Closed until morning", cv.Headline)
@@ -242,7 +242,7 @@ func TestCityVerdictGroupingAndOrder(t *testing.T) {
 	}
 	preds := []models.TidePrediction{h(et(1, 13, 0), 1.8)}
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	require.Len(t, out.Cities, 2)
 	assert.Equal(t, "DAYTONA BEACH", out.Cities[0].City, "alphabetical order")
 	assert.Equal(t, "NEW SMYRNA BEACH", out.Cities[1].City)
@@ -292,7 +292,7 @@ func TestCityVerdictAtRiskPastPeak(t *testing.T) {
 		h(et(1, 22, 50), 2.6),
 	}
 	now := et(1, 11, 0)
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, preds, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), preds, nil, nil, nil)
 	require.Equal(t, RiskPossible, out.Ramps[0].Risk, "still in the lag after the peak")
 	cv := verdictFor(t, out, "NEW SMYRNA BEACH")
 	assert.Equal(t, "Any of them could still shut as the tide drops", cv.Detail)
@@ -331,11 +331,12 @@ func TestCityOvernightHighWater(t *testing.T) {
 	assert.Equal(t, "Opens around 8am, but high water could keep any of them closed past it", detail)
 }
 
-// The model runs on a river gauge ~50 min behind the beach (8721164), so
-// copy that names a high tide names when it reaches the beach (DisplayTime)
-// — the ramp row, the city clause, and the possible-band quote all agree —
-// while the model's own timing (the window) stays on the gauge's clock.
-// 2026-11-29: a New Smyrna reader caught the hour.
+// When the model's station is not the beach's — prod ran a river gauge ~57
+// min behind it (8721164) until 2026-12-06 — copy that names a high tide
+// names when it reaches the beach (DisplayTime): the ramp row, the city
+// clause, and the possible-band quote all agree, while the model's own
+// timing (the window) stays on the gauge's clock. 2026-11-29: a New Smyrna
+// reader caught the hour.
 func TestCopyNamesTheBeachHigh(t *testing.T) {
 	now := et(1, 10, 0)
 	ramps := []models.RampStatusWithSince{
@@ -345,9 +346,9 @@ func TestCopyNamesTheBeachHigh(t *testing.T) {
 	gauge := h(et(1, 13, 50), 2.7) // possible band, river clock
 	beach := et(1, 13, 0)
 	gauge.DisplayTime = &beach
-	plain := BuildOutlook(now, ramps, Params{Default: DefaultParams}, []models.TidePrediction{h(et(1, 13, 50), 2.7)}, nil, nil, nil)
+	plain := BuildOutlook(now, ramps, toyParams(), []models.TidePrediction{h(et(1, 13, 50), 2.7)}, nil, nil, nil)
 
-	out := BuildOutlook(now, ramps, Params{Default: DefaultParams}, []models.TidePrediction{gauge}, nil, nil, nil)
+	out := BuildOutlook(now, ramps, toyParams(), []models.TidePrediction{gauge}, nil, nil, nil)
 	ro := out.Ramps[0]
 	require.Equal(t, RiskPossible, ro.Risk)
 	assert.Equal(t, "Could close around the 1pm high tide", ro.Headline)

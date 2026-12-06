@@ -139,30 +139,56 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
 
 ## Tide stations
 
-- **Two stations, on purpose (2026-11-29).** `NOAA_TIDE_STATION` is the prediction
-  model's calibration clock; `NOAA_DISPLAY_TIDE_STATION` (default `8721120`, Daytona
-  Beach Shores, Sunglow Pier, oceanside) is what anyone *sees*. Prod's model station
-  `8721164` "New Smyrna Beach" sits in the Indian River North and runs ~50 min behind the
-  beach at about two-thirds the range (11/29: high 12:34pm / 3.0 ft vs Sunglow 11:43am /
-  4.6 ft, Trident 11:25am). Ponce Inlet South `8721147` is an inlet gauge, ~25 min behind.
-  A New Smyrna reader caught the hour by email; Surfline made the same mistake with
-  "Ponce Inlet Inside" for years. **Never show users a river or inlet gauge.**
-- The March 2026 switch to `8721147` (2bebcba) never reached prod: the live spec still
-  said `8721164`, and the August spec sync wrote that back into the repo. Env values set
-  in the live spec beat the repo file. Check the live spec, not `.do/app.yaml`.
-- **The model stays on `8721164` for now.** Leads, lags, thresholds and cutoffs are learned
-  against whatever station it's given, but the fall-review constants (45-min
-  "high around the open" window, 2.5h evening reach, peak + 4.5h posted-at-open reopen,
-  `likelyHoldReach`, `highWaterReopen`) were measured by hand on `8721164` peak times.
-  Moving the model needs the county fixture regenerated on the ocean station and those
-  re-measured with the walk-forward. That's step 2, not done yet.
-- How the copy stays honest meanwhile: the model client is built `WithDisplayTimes(display)`,
-  which tags each extreme with its ocean counterpart (`TidePrediction.DisplayTime`, nearest
-  same-type extreme within 3h). Copy that **names a high tide** uses `namedAt` (ramp
-  "around the ~X high tide", city "could shut on the ~X high", the possible-band quote,
-  pre-open holds, the weekend peak clause). Closure and reopen *times* ("possible around
-  1:30pm", "back open by 5pm") stay on model timing: they're learned county behavior, not
-  tide times. The outlook's `tide` echo stays the model station's numbers.
+- **One station, oceanside (2026-12-06, params v10).** The prediction model and every
+  tide a user sees both run on `8721120`, Daytona Beach Shores (Sunglow Pier).
+  `NOAA_TIDE_STATION` is the model's and `NOAA_DISPLAY_TIDE_STATION` what anyone *sees*;
+  they stay separate variables so the model can never drag the displayed tides onto a
+  gauge again. **Never show users a river or inlet gauge, and don't train on one.**
+- **Why:** until 12/6 prod's model ran on `8721164` "New Smyrna Beach", which sits in the
+  Indian River North: highs ~57 min behind the beach and ~1.4 ft lower (ocean ≈ 1.04 ×
+  river + 1.39 ft). Ponce Inlet South `8721147` is an inlet gauge, ~25 min behind. A New
+  Smyrna reader caught the hour by email on 11/29 (Surfline made the same mistake with
+  "Ponce Inlet Inside" for years); step 1 that day moved what users see, step 2 on 12/6
+  moved the model. The trigger for step 2: 12/6 warned "could keep it closed until ~11am"
+  for a river-clock 6:39am high that had peaked on the beach at 5:51.
+- **Learned vs. hand-measured.** Thresholds, leads, lags and the hard cutoffs are learned
+  on whatever station is configured and follow it automatically. The timing rules in
+  `outlook.go` do not: they were measured by hand on a station's clock and were all
+  re-measured on the ocean clock 12/6 (walk-forward May–Dec, `assess_test.go`). Against
+  the ocean high the county closes ~1.2–1.6h ahead and reopens ~1.5–2.2h after (on the
+  river gauge it looked like 2h ahead, 50 min after). Current values, old river-clock
+  values in brackets:
+  - `earlyHighCutoff` 100 min [45]: a high more than that before the open no longer holds it
+  - `likelyHoldReach` 2h45 [4h]; `eveningReach` 95 min [2.5h]; `eveningReachClockHour` 8pm [9pm]
+  - at-open reopen quote: later of high + 3h (or the ramp's lag) and open + 2.5h
+    (`openLateMinLag`, `openHoldFloor`), one rule for the pre-open warning and a closure
+    posted at the open [high + 2h, or high + 4.5h for a high before the open]
+  - midday reopen: high + lag + 30 min, **no longer capped by the falling-limb mirror**
+    (on the ocean curve the mirror is early: 38% of quotes >30 min early vs 18%)
+  - `lateHighReach` 3.5h: a closure for a high that close to the day's end "may stay
+    closed for the day" [fell out of the mirror landing past the close]
+  - `surgeReopenLag` 4.5h [3.5h]; training window 6am–7pm [7am–8pm]
+  - `hysteresisFt` 0.35 [0.3] (9am false "likely" days 147 → 98); the mid-range zone is
+    now a fraction of the way from hard-open to hard-close (`midRangeFrac`), not 2.4 ft
+  **Dated bullets under Prediction below quote the river-clock numbers of their day;
+  this list and the comments in `outlook.go` are current.**
+- **Ocean vs. river, same data, each with its own constants** (27 ramps, May 1–Dec 5):
+  peak misses 46 → 39 and grade score 0.910 → 0.915; 9am outlook 0.905 → 0.907, 1pm
+  0.926 → 0.932; reopen quote error 1.29 → 1.13h (>90 min late 21% → 16%); pre-open
+  warning caught 772 → 778 of 913 held mornings but flagged 1171 → 1256 (precision 0.66
+  → 0.62, the extra flags are summer). It is a better clock, not a different model:
+  **12/6 itself would still have been warned** ("until ~9:30am" instead of "~11am") —
+  off-season, a high about an hour before a sunrise open has held most ramps.
+- **Params know their station.** The blob records `station`; serving refuses one learned
+  on another station (`predict.LoadParams` → the outlook errors rather than serve
+  confidently wrong numbers) and the trainer retrains at boot, retrying every 2 min. So
+  changing `NOAA_TIDE_STATION` costs a minute of no outlook, then heals. The server logs
+  a warning at boot if the model station isn't `8721120`, because the hand-measured
+  timing rules would be on the wrong clock.
+- Env values set in the live spec beat the repo file (the March 2026 switch to `8721147`
+  never reached prod for that reason). Check the live spec, not `.do/app.yaml`.
+- `TidePrediction.DisplayTime` / `namedAt` (the 11/29 stopgap that named a river-clock
+  high by its beach time) remain as a backstop and are inert while the two stations match.
 
 ## Prediction ("Outlook")
 
@@ -267,7 +293,7 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   (`surgeDownFactor`) because August showed the county closing anyway on low-water days.
   Payload: NOAA's own predicted numbers stay in `tide`; the anomaly applied echoes as
   `surge {anomaly_ft, observed_at, stations}`; scorecard grades carry `surge_ft`.
-  Backtest (`TestBacktestSurgeCounty`, 27 ramps on 8721164, walk-forward May–Sep):
+  Backtest (`TestBacktestSurgeCounty`, 27 ramps, walk-forward May–Sep; numbers from the river gauge of the day, the ocean station re-measured the same shape, 112 → 26):
   misses 111 → 21, likely precision 0.59 → 0.74, better grade score every month,
   September misses 28 → 4. It also absorbs much of what the persistence prior was
   proxying (high water persists for days). Needs the county-wide pool — on the six-ramp
@@ -278,17 +304,17 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
 - **Evening highs close ramps before the beach clears (2026-09-25).** The county pulls
   drivers off ahead of a high that peaks *after* the day's close — 3–6pm closures for
   8–9pm highs — so serving (outlook, weekend, scorecard) keeps a peak in play through
-  the learned close + `eveningReach` (2.5h; closure-before-close rate by offset:
+  the learned close + `eveningReach` (2.5h on the river clock of the day, 95 min on the ocean clock now; closure-before-close rate by offset:
   +1h 38%, +2h 21%, +2.5h 6%, +3h 0%). Such a peak is capped at `possible`
   (`eveningRisk` — county-posted tide closure vs. just clearing early is a coin-flip),
   its window and quoted time anchor on the close minus the ramp's lead, and its copy says
   "Could close early for the ~8:30pm high tide". **Training deliberately keeps the fixed
-  7am–8pm window** (`tidePeaks`): evening labels read "stayed open" when the beach simply
+  7am–8pm window** (`tidePeaks`; 6am–7pm on the ocean clock): evening labels read "stayed open" when the beach simply
   cleared first, and including them dragged thresholds to the top of the range (NS-106
   3.17 → 3.87). A taper past the reach was tried and over-hedged. Day-level walk-forward:
   9am misses 157 → 38, 2pm 132 → 39. High water stretches the reach 30 min per foot of
   anomaly (`eveningSurgeReachPerFt`; 9/26: 4–5pm closures for a 9:23pm high at +1.0 ft).
-- **Highs around the morning open (2026-09-26).** Highs peaking within ~45 min before
+- **Highs around the morning open (2026-09-26; river-clock numbers, see Tide stations for today's).** Highs peaking within ~45 min before
   to after the open keep 34–48% of ramps shut at it (the county posts the closure at the
   open); a high 1h+ before the open, 1–7% (`earlyHighCutoff`). Pre-open, the outlook now
   runs the day's risk and, when the riskiest high's closure would already be under way at
@@ -301,14 +327,14 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
 - **High-water reopen floor (2026-09-26).** The reopen estimate (`reopenEstimate`) mirrors the
   closure around the peak; on 1 ft-water mornings the county held closures posted at the 8am
   open ~3–4.5h past the peak while the mirror said ~1h (9/24–26). `highWaterReopen`: anomaly
-  ≥ `surgeReopenFt` (0.9) → reopen no earlier than peak + 3.5h. Walk-forward over every
+  ≥ `surgeReopenFt` (0.9) → reopen no earlier than peak + 3.5h (4.5h on the ocean clock). Walk-forward over every
   May–Sep closure: error 1.38 → 1.30h, "said open >30 min too early" 12% → 10% (Sep 24–26:
   50% → 25%); ordinary days untouched. Which ramps stay shut all day is not predictable from
   yesterday — a "stayed closed yesterday" rule produced ~100 false all-day calls and was dropped
   (storm water and far-from-any-high closures do predict it — see the fall review below). Inside a
   tide episode "CLOSED - CLEARED FOR TURTLES" is not a reopen (`closureEvents` skips it: the
   county flips to it and back, or passes through it on the way to OPEN).
-- **Fall review (2026-11-12, params v8) — King Tide season graded end to end.** Peak calls
+- **Fall review (2026-11-12, params v8; timings quoted on the river clock of the day) — King Tide season graded end to end.** Peak calls
   held up (1 miss in ~1,550 graded ramp-peaks, Sep 15–Nov 11); the *served story* was wrong on the days people asked.
   Five changes, each walk-forward measured (numbers in the code comments; regression floors in
   `TestBacktestKingTideFall`): (1) **plain `CLOSED` standing at open + 2h quarantines that
@@ -354,7 +380,7 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   Two fixture sets: the original six ramps on 8721147 (`history.json`/`hilo.json`, now
   through 2026-09-24 but read trimmed to the Mar–Aug span their floors were measured on,
   `loadSummerFixtures`), and the county-wide set on the prod station
-  (`history_county.json`/`hilo_8721164.json`, `cmd/gen-county-fixture`). `waves.json`
+  (`history_county.json`/`hilo_8721120.json`, `cmd/gen-county-fixture`; pass another station ID to fetch its hilo for a side-by-side with `ASSESS_STATION`). `waves.json`
   (`cmd/gen-waves-fixture`, extends — never rebuilds) and `levels.json`
   (`cmd/gen-levels-fixture`) are shared.
 - **Persistence prior (2026-08-21): "did it close yesterday?" is the strongest single
@@ -612,8 +638,8 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
 | `LOG_LEVEL` | API, Ingester | Logging verbosity (default: info) |
 | `PORT` | API | HTTP listen port (default: 8080) |
 | `WEBCAM_URL` | API | Configurable webcam image URL |
-| `NOAA_TIDE_STATION` | API, prediction | The prediction model's tide station, a calibration clock never shown to users (code default: 8721147; **prod runs 8721164**, a river gauge — see Tide stations — a different height scale, which is why prediction cutoffs are learned, not hard-coded) |
-| `NOAA_DISPLAY_TIDE_STATION` | API | Oceanside station for every tide users see — `/tides`, `/api/v2/tides`, the chart, TRMNL, and the "~X high tide" a closure line names (default `8721120`, Daytona Beach Shores). See Tide stations |
+| `NOAA_TIDE_STATION` | API, prediction | The prediction model's tide station (default and prod: `8721120`, oceanside). Learned params follow it, but the hand-measured timing rules are on this station's clock — the server warns at boot on any other, and stored params from another station are refused until the boot retrain. See Tide stations |
+| `NOAA_DISPLAY_TIDE_STATION` | API | Oceanside station for every tide users see — `/tides`, `/api/v2/tides`, the chart, TRMNL (default `8721120`, Daytona Beach Shores; the same station the model runs on). See Tide stations |
 | `NOAA_TEMP_STATIONS` | API | Comma-separated NOAA temp station IDs |
 | `NDBC_STATION` | Conditions logger, prediction | NDBC wave buoy ID (default: 41113, Ponce Inlet) |
 | `PREDICT_WAVES_ENABLED` | API | Set `false` to serve tide-only outlooks (wave series keeps accumulating) |

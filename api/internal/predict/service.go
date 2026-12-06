@@ -2,7 +2,6 @@ package predict
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -166,14 +165,9 @@ func (s *Service) build(ctx context.Context) (*Outlook, error) {
 		return nil, fmt.Errorf("loading ramps: %w", err)
 	}
 
-	params := Params{Default: DefaultParams}
-	if raw, err := database.GetSetting(ctx, s.pool, SettingsKey); err != nil {
-		slog.Warn("outlook: reading params, using defaults", "err", err)
-	} else if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &params); err != nil {
-			slog.Warn("outlook: unparseable params, using defaults", "err", err)
-			params = Params{Default: DefaultParams}
-		}
+	params, err := LoadParams(ctx, s.pool, s.noaa.TideStation(), "outlook")
+	if err != nil {
+		return nil, err
 	}
 
 	// Yesterday through +2 days: enough behind for a closure-time height,

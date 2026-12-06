@@ -26,7 +26,7 @@ func main() {
 	client := noaa.NewClient("", nil)
 
 	start := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
-	end := time.Date(2026, 11, 12, 5, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 6, 5, 0, 0, 0, time.UTC)
 
 	var existing []models.WaterLevelSample
 	if raw, err := os.ReadFile("internal/predict/testdata/levels.json"); err == nil {

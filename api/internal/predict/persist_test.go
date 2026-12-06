@@ -162,20 +162,20 @@ func TestTrainPersistParams(t *testing.T) {
 	assert.Nil(t, trainPersistParams(make([]persistSample, minPersistPoolSamples-1)), "under the pool floor")
 
 	// Synthetic county: peaks 2.0–3.2 around a 2.8 threshold (possible
-	// band 2.5–3.1). Ramps that rode out yesterday's tide only close from
+	// band 2.45–3.15). Ramps that rode out yesterday's tide only close from
 	// 3.1 up — every hedge in the band is wasted, so the scan should raise
 	// the bar. Ramps that closed yesterday close from 2.3 up — peaks in
 	// 2.3–2.5 are misses the drop can turn into covered calls.
 	var pool []persistSample
 	for i := 0; i < 60; i++ {
 		h := 2.0 + 0.02*float64(i)
-		pool = append(pool, persistSample{wavePeakSample: wavePeakSample{peakFt: h, thresholdFt: 2.8, label: h >= 3.1}, priorClosed: false})
-		pool = append(pool, persistSample{wavePeakSample: wavePeakSample{peakFt: h, thresholdFt: 2.8, label: h >= 2.3}, priorClosed: true})
+		pool = append(pool, persistSample{wavePeakSample: wavePeakSample{peakFt: h, thresholdFt: 2.8, label: h >= 3.1, hardOpen: toyHardOpen, hardClose: toyHardClose}, priorClosed: false})
+		pool = append(pool, persistSample{wavePeakSample: wavePeakSample{peakFt: h, thresholdFt: 2.8, label: h >= 2.3, hardOpen: toyHardOpen, hardClose: toyHardClose}, priorClosed: true})
 	}
 	pp := trainPersistParams(pool)
 	require.NotNil(t, pp)
 	assert.Greater(t, pp.OpenRaiseFt, 0.0, "wasted hedges after an open day should raise the bar")
-	assert.LessOrEqual(t, pp.OpenRaiseFt, 0.6)
+	assert.LessOrEqual(t, pp.OpenRaiseFt, 0.7)
 	assert.InDelta(t, 0.2, pp.ClosedDropFt, 0.051, "the drop reaches exactly the missed closures and no further")
 	assert.Equal(t, 120, pp.NSamples)
 	assert.Greater(t, pp.Accuracy, 0.8)
@@ -185,8 +185,8 @@ func TestTrainPersistParams(t *testing.T) {
 		// shifts entirely — nothing to learn.
 		var fixed []persistSample
 		for i := 0; i < 40; i++ {
-			fixed = append(fixed, persistSample{wavePeakSample: wavePeakSample{peakFt: 3.6, thresholdFt: 2.8, label: true}, priorClosed: i%2 == 0})
-			fixed = append(fixed, persistSample{wavePeakSample: wavePeakSample{peakFt: 1.8, thresholdFt: 2.8, label: false}, priorClosed: i%2 == 0})
+			fixed = append(fixed, persistSample{wavePeakSample: wavePeakSample{peakFt: 3.6, thresholdFt: 2.8, label: true, hardOpen: toyHardOpen, hardClose: toyHardClose}, priorClosed: i%2 == 0})
+			fixed = append(fixed, persistSample{wavePeakSample: wavePeakSample{peakFt: 1.8, thresholdFt: 2.8, label: false, hardOpen: toyHardOpen, hardClose: toyHardClose}, priorClosed: i%2 == 0})
 		}
 		assert.Nil(t, trainPersistParams(fixed))
 	})
@@ -196,7 +196,7 @@ func TestTrainLearnsPersistenceFromFixture(t *testing.T) {
 	history, hilo, _ := loadSummerFixtures(t)
 	params := Train(history, hilo, nil, nil, time.Date(2026, 8, 16, 0, 0, 0, 0, eastern), nil)
 	require.NotNil(t, params.Persistence)
-	assert.Greater(t, params.Persistence.OpenRaiseFt, 0.0)
+	assert.GreaterOrEqual(t, rampsWithOpenRaise(params), 3, "the open-yesterday raise is learned ramp by ramp")
 	own := 0
 	for id, rp := range params.Ramps {
 		if rp.Persistence != nil {

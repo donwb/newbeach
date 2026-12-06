@@ -34,21 +34,32 @@ const (
 	ReasonOvernight = "overnight"
 )
 
-// Hard county-wide rules from the historical analysis: peaks at or above
-// hardCloseFt closed essentially everything; peaks at or below hardOpenFt
-// closed nothing.
+// Hard county-wide rules: peaks at or above hardCloseFt close essentially
+// everything; peaks at or below hardOpenFt close nothing. These are only the
+// fallbacks for a deployment that has never trained — training learns both
+// from the peak distribution (Params.HardOpenFt/HardCloseFt) — on the scale
+// of the model's station, 8721120 (Daytona Beach Shores, oceanside): its
+// learned cutoffs ran 3.34–3.36 and 4.9–5.5 ft through 2026.
 const (
-	hardCloseFt = 3.5
-	hardOpenFt  = 2.0
+	hardCloseFt = 5.0
+	hardOpenFt  = 3.35
 
 	// hysteresisFt is the half-width of the "could go either way" band
-	// around a ramp's learned threshold.
-	hysteresisFt = 0.3
+	// around a ramp's learned threshold. Re-measured on the ocean station
+	// (2026-12-06, walk-forward May–Dec): 0.3 → 0.35 cut the 9am outlook's
+	// false "likely" days 147 → 98 for 2 more misses and graded better on
+	// every view (peaks 0.913 → 0.916, 9am 0.903 → 0.908, 1pm 0.930 →
+	// 0.933); 0.4 added nothing.
+	hysteresisFt = 0.35
 
-	// midRangeFt/midRangeCloseRate: below its threshold band, a ramp that
+	// midRangeFrac/midRangeCloseRate: below its threshold band, a ramp that
 	// still closes this often around peaks keeps a "possible" instead of
-	// "none" once the peak reaches the county's observed action zone.
-	midRangeFt        = 2.4
+	// "none" once the peak reaches the county's observed action zone — this
+	// far up from the hard-open cutoff toward the hard-close one, so the
+	// zone follows the station's height scale like the cutoffs do. (It was
+	// a fixed 2.4 ft, a river-gauge number.) 0.27 measured best of
+	// 0.27–0.45 on the ocean station; the rule is worth ~10 misses.
+	midRangeFrac      = 0.27
 	midRangeCloseRate = 0.35
 
 	// windowPadding is added on both sides of the learned lead/lag offsets
@@ -122,6 +133,13 @@ type RampOutlook struct {
 	riskPeakAt *time.Time
 	// riskPeakNamed is that high's beach clock time (namedAt), for copy.
 	riskPeakNamed *time.Time
+
+	// tideRisk/tideRiskPeakAt are the tide grade behind a pre-open row and
+	// the high it hangs on — Risk itself says closed_now/overnight there.
+	// Not serialized; the assessment harness reads them to measure how
+	// often a "possible" or "likely" high holds the open.
+	tideRisk       string
+	tideRiskPeakAt *time.Time
 }
 
 // Schedule is the driving-hours frame for the day: fixed clock hours in
@@ -174,21 +192,21 @@ type Outlook struct {
 // eveningReach is how far past the driving day's (learned) close a high tide
 // can peak and still close ramps before the beach clears — the county pulls
 // drivers off ahead of an evening high, often hours early (2026-09-25: DBS and
-// NS closed ~3pm for an 8:42pm peak, 2.2h past the ~6:30 close). Measured
-// across 27 ramps, Mar–Sep 2026, share of ramp-peaks closed before the day's
-// close by the peak's offset past it: +0.5h 51%, +1h 38%, +1.5h 20%, +2h 21%,
-// +2.5h 6%, +3h 0%. Walk-forward, day-level (did the ramp tide-close that
-// driving day?), 27 ramps May–Sep: 9am-outlook misses 157 → 38, 2pm 132 → 39;
-// grade score 0.868 → 0.880 and 0.906 → 0.912. A taper (judging later peaks
-// by the water at close+reach) caught more but over-hedged open evenings —
-// past +2.5h the day ends first.
+// NS closed ~3pm for a high peaking two hours past the ~6:30 close). Measured
+// on the ocean station's clock (2026-12-06; the same rule read 2.5h on the
+// river gauge, which runs ~57 min behind the beach). Walk-forward, 27 ramps
+// May–Dec, 1pm outlook, did the ramp tide-close that driving day: 75 min
+// reach 60 misses, 95 min 34, 120 min 34 with 126 more hedges on evenings
+// that stayed open, 150 min 28 with 319 more. A taper (judging later peaks by
+// the water at close+reach) caught more but over-hedged open evenings — past
+// the reach the day ends first.
 //
 // Serving only. Training keeps its fixed daytime window (tidePeaks): an
 // evening high usually "stays open" because the beach clears first or the
 // county posts plain CLOSED early, and those labels drag thresholds to the
-// top of the range (NS-106 3.17 → 3.87 ft when tried) — daytime-learned
-// thresholds grade evening peaks better than evening-contaminated ones.
-const eveningReach = 150 * time.Minute
+// top of the range — daytime-learned thresholds grade evening peaks better
+// than evening-contaminated ones.
+const eveningReach = 95 * time.Minute
 
 // eveningSurgeReachPerFt stretches eveningReach on high-water days: the
 // water reaches a ramp's closing level earlier, so the county clears ahead
@@ -213,14 +231,14 @@ func servePeakInPlay(p models.TidePrediction, closes time.Time, surgeFt float64)
 	return p.Time.Before(limit)
 }
 
-// eveningReachClockHour floors the evening reach at 9pm ET. The county
+// eveningReachClockHour floors the evening reach at 8pm ET. The county
 // reacts to an evening high by the clock, not by how far it lands past the
-// close: in turtle season the ~6:30pm close + eveningReach is ~9pm already,
-// but off-season the beach clears at a ~5pm sunset and highs at 8–8:45pm
-// still closed about half the ramps before it (11/8–11/9/2026: 12/24 and
-// 10/21, 3.2–3.9h past the close, where turtle season had 0%); a 9:25pm
-// high closed none.
-const eveningReachClockHour = 21
+// close: in turtle season the ~6:30pm close + eveningReach is ~8pm already,
+// but off-season the beach clears at a ~5pm sunset and highs through about
+// 8pm still closed about half the ramps before it (11/8–11/9/2026), while
+// one half an hour later closed none. Ocean clock, 1pm outlook: a 7:30pm
+// floor 44 misses, 8pm 34, 8:30pm 34 with ~150 more hedges.
+const eveningReachClockHour = 20
 
 // eveningRisk caps a peak landing after the day's close at "possible":
 // whether the county posts a tide closure ahead of an evening high or just
@@ -400,7 +418,7 @@ func riskForPeak(peakFt, waveShiftFt float64, rp RampParams, hardOpen, hardClose
 		return RiskLikely
 	case peakFt >= rp.ThresholdFt+waveShiftFt-hysteresisFt:
 		return RiskPossible
-	case peakFt >= midRangeFt+waveShiftFt && rp.CloseRate >= midRangeCloseRate:
+	case peakFt >= hardOpen+midRangeFrac*(hardClose-hardOpen)+waveShiftFt && rp.CloseRate >= midRangeCloseRate:
 		return RiskPossible
 	default:
 		return RiskNone
@@ -562,19 +580,18 @@ func reopenEstimate(preds []models.TidePrediction, closedAt, now time.Time) time
 }
 
 // High-water reopen floor. On mornings with the water well above normal the
-// county holds tide closures far longer than the falling-limb mirror
-// predicts: 9/24–9/26/2026 (+0.7 to +1.2 ft) closures posted at the 8am open
-// reopened ~3–4.5h after the peak while the estimate said ~1h, and a few
-// ramps stayed shut all day. Walk-forward over every May–Sep closure, served
-// 20 min after posting and 30 min after the peak: flooring the estimate at
-// peak + surgeReopenLag when the anomaly is ≥ surgeReopenFt cut mean error
-// 1.38 → 1.30h and "said open >30 min too early" 12% → 10%; on Sep 24–26,
-// 2.54 → 1.67h and 50% → 25%. The 0.9 ft bar leaves ordinary days alone. A
-// "stayed closed yesterday → may stay closed today" rule was tried and
-// dropped: ~100 false all-day calls.
+// county holds tide closures far longer than an ordinary day's: 9/24–9/26/2026
+// (+0.7 to +1.2 ft) closures posted at the 8am open reopened hours after the
+// high while the estimate said ~1h, and a few ramps stayed shut all day. With
+// the anomaly ≥ surgeReopenFt the estimate is floored at the high +
+// surgeReopenLag. The 0.9 ft bar leaves ordinary days alone. On the ocean
+// clock the lag is 4.5h (3.5h on the river gauge, ~57 min behind it); 3.5h
+// here said "open" more than 30 min too early on 23% of pre-open quotes
+// against 20% (5h: 19%). A "stayed closed yesterday → may stay closed today"
+// rule was tried and dropped: ~100 false all-day calls.
 const (
 	surgeReopenFt  = 0.9
-	surgeReopenLag = 210 * time.Minute
+	surgeReopenLag = 270 * time.Minute
 )
 
 // highWaterReopen floors a reopen estimate on high-water days (see
@@ -597,11 +614,15 @@ func highWaterReopen(est time.Time, water []models.TidePrediction, closedAt time
 
 // heldAtOpen reports whether a high tide's closure would already be under
 // way at the morning open — the county posts it at the open rather than
-// opening the ramp. Highs peaking within about an hour of the open keep
-// 34–48% of ramps shut at it (2026: 41% for a high ~30 min before the
-// open); a high 1h+ before the open, 1–7% — the water is already dropping
-// when the county arrives. earlyHighCutoff sits between. A "likely" high
-// holds the open from much further out (likelyHoldReach).
+// opening the ramp. Measured against the ocean high (2026-12-06, normal
+// water, ramp-mornings May–Dec by the high's offset from the open). A
+// "possible" high: 3h before the open 7% held shut at it, 2h 21%, 1.5h 30%,
+// 1h 50%, 30 min 34%; a "likely" one 82–100% from 1.5h before. So a high
+// more than earlyHighCutoff before the open is left alone — the water is
+// already well down when the county arrives (75 → 100 min: 34 more held
+// mornings caught for 84 flags; 100 → 120 min: 16 for 65). After the open a
+// "possible" high holds it only inside the ramp's learned lead; a "likely"
+// one from much further out (likelyHoldReach).
 func heldAtOpen(peak models.TidePrediction, risk string, rp RampParams, opens time.Time) bool {
 	if peak.Time.Before(opens.Add(-earlyHighCutoff)) {
 		return false
@@ -614,21 +635,17 @@ func heldAtOpen(peak models.TidePrediction, risk string, rp RampParams, opens ti
 
 // Pre-open holds beyond the lead (2026-11-12, King Tide review). When the
 // day's high is "likely", the county posts the closure at the open far
-// earlier than the ramp's learned lead implies: May–Nov 2026, a likely
-// first high 0–3h after the open had the ramp shut at the open 61–87% of
-// the time, 3–4h ~50%, 4–5h 18%. The lead rule stopped warning ~2h out.
-// Walk-forward (nightly retrain, May 1–Nov 11, ramp-mornings): held-at-open
-// mornings caught 385 → 535 of 777 at an unchanged 0.59 → 0.62 flag
-// precision; 4.5h added 6 catches for 55 flags.
+// earlier than the ramp's learned lead implies. Ocean clock, May–Dec 2026,
+// normal water: a likely high 30 min–1h after the open had the ramp shut at
+// the open 76–77% of the time, 1.5h 61%, 2–2.5h 43–44%, 3h 11%. Hence 2h45
+// (165 → 185 min bought 8 more catches for 45 flags).
 //
 // Separately, high water holds the open whatever time the high is: with the
 // anomaly ≥ highWaterHoldFt at dawn, 79% of ramp-mornings were shut at the
-// open (10/19–10/24/2026: shut from 8am for 4–6pm highs). As a second
-// trigger, on any day that already carries tide risk: caught 535 → 664
-// (85%) at 0.63 precision; fall (Sep 15–Nov 11) 87% caught at 0.89. 0.7 ft
-// added 4 catches for 13 flags.
+// open (10/19–10/24/2026: shut from 8am for 4–6pm highs). It is a second
+// trigger on any day that already carries tide risk.
 const (
-	likelyHoldReach = 4 * time.Hour
+	likelyHoldReach = 165 * time.Minute
 	highWaterHoldFt = 0.8
 )
 
@@ -637,55 +654,62 @@ func highWaterHold(surge *SurgeContext) bool {
 	return surge != nil && surge.AnomalyFt >= highWaterHoldFt
 }
 
-// Morning-open timing. A ramp held shut at the morning open is quoted a
-// reopen no earlier than openLateMinLag past the high. Walk-forward May–Sep,
-// served 90 min before the open: 428 ramp-mornings flagged, 42% held shut —
-// a "could", in line with possible elsewhere — catching 64% of the 282
-// held-at-open mornings the old "opens around 8am" never mentioned; quoted
-// reopens said open >30 min too early 19% of the time (the 2h floor alone
-// took that 34% → 24%). When the
-// county posts the closure at the open *after* the high has passed, the
-// water is still over the line on its way down and the closure runs long:
-// the falling-limb mirror has nothing to mirror and fell back to low tide
-// + 90 min, 5.05h off on average; peak + postedAfterPeakLag is 3.29h off
-// with no more too-early calls (22%, 63 closures). Mid-day closures posted
-// after the peak are too thin a sample (16) to change.
+// Morning-open timing. A ramp the tide holds shut at the morning open
+// reopens on two clocks (ocean station, 2026-12-06, every closure posted at
+// the open May–Dec that lifted before the day's close): for a high after the
+// open, a steady ~2.6h past the high (medians 2.5–2.7h for highs 30 min to
+// 2.5h after it); for a high before the open, not until the county has been
+// on the beach a while — a median 1.3–2.6h after the open however long ago
+// the water peaked. So the quote is the later of high + openLateMinLag (or
+// the ramp's own lag when longer) and open + openHoldFloor, a little past
+// the medians because a quote that says "open" too early is the worse miss:
+// more than 30 min early on 14% of held mornings, mean +1.8h. (The river
+// gauge needed two unrelated rules for this — high + 2h, or high + 4.5h for
+// a high before the open — because its clock ran ~57 min behind the beach.)
+//
+// atOpenWindow bounds what counts as "posted at the open" (see postedAtOpen).
 const (
-	openLateMinLag     = 2 * time.Hour
-	postedAfterPeakLag = 270 * time.Minute
-	atOpenWindow       = 45 * time.Minute
-	earlyHighCutoff    = 45 * time.Minute
+	openLateMinLag  = 3 * time.Hour
+	openHoldFloor   = 150 * time.Minute
+	atOpenWindow    = 45 * time.Minute
+	earlyHighCutoff = 100 * time.Minute
 )
 
-// openLateUntil is the pre-open reopen quote for a ramp a high tide may
-// hold shut past the open: the ramp's learned lag after the peak, at least
-// openLateMinLag. A high that peaks before the open would be a closure
-// posted after its peak — quoted like one (postedAtOpenReopen), so the
-// number doesn't jump when the county posts it. The caller applies the
-// high-water floor.
+// openLateUntil is the reopen quote for a ramp a high tide holds shut at the
+// morning open — the same number before the open ("could keep it closed
+// until ~11am") and once the county has posted the closure, so it doesn't
+// jump. The caller applies the high-water floor.
 func openLateUntil(peak models.TidePrediction, rp RampParams, opens time.Time) time.Time {
-	if peak.Time.Before(opens) {
-		return peak.Time.Add(postedAfterPeakLag)
-	}
 	lag := time.Duration(rp.LagMin) * time.Minute
 	if lag < openLateMinLag {
 		lag = openLateMinLag
 	}
-	return peak.Time.Add(lag)
+	until := peak.Time.Add(lag)
+	if floor := opens.Add(openHoldFloor); floor.After(until) {
+		return floor
+	}
+	return until
 }
 
 // postedAtOpenReopen replaces the reopen estimate for a closure the county
-// posted at the morning open after its high had already passed with peak +
-// postedAfterPeakLag. Any other closure keeps est.
-func postedAtOpenReopen(est time.Time, water []models.TidePrediction, closedAt, opens time.Time) time.Time {
-	if closedAt.Before(opens.Add(-90*time.Minute)) || !closedAt.Before(opens.Add(atOpenWindow)) {
+// posted at the morning open with the pre-open quote for the same high
+// (openLateUntil), so the number doesn't jump when the county posts it. Any
+// other closure keeps est.
+func postedAtOpenReopen(est time.Time, water []models.TidePrediction, closedAt, opens time.Time, rp RampParams) time.Time {
+	if !postedAtOpen(closedAt, opens) {
 		return est
 	}
 	peak := highNear(water, closedAt)
-	if peak == nil || !peak.Time.Before(closedAt) {
+	if peak == nil {
 		return est
 	}
-	return peak.Time.Add(postedAfterPeakLag)
+	return openLateUntil(*peak, rp, opens)
+}
+
+// postedAtOpen reports a closure the county posted at the morning open
+// rather than mid-day: from the overnight hours through atOpenWindow past it.
+func postedAtOpen(closedAt, opens time.Time) bool {
+	return !closedAt.Before(opens.Add(-90*time.Minute)) && closedAt.Before(opens.Add(atOpenWindow))
 }
 
 // Storm water: closures that won't lift before the beach clears. On the
@@ -728,39 +752,34 @@ func forTheDay(t time.Time, allDay bool, sched Schedule) time.Time {
 }
 
 // servedReopen is the reopen estimate the outlook quotes for a ramp
-// tide-closed since closedAt: the falling-limb mirror, shortened to the
-// ramp's learned lag for a midday closure (lagReopen), floored on high
-// water (highWaterReopen), replaced for a closure posted at the open after
-// its high (postedAtOpenReopen), and pushed past the close on storm water
-// or when no high is near the closure at all. That last case is a closure
-// about the water, not a passing peak — nothing to wait out: posted with no
-// high within peakMatchWindow, 296 of 324 ran to the close (May–Nov 2026;
-// 10/18–10/24 opened shut for 3–6pm highs). Walk-forward: promised-never
-// 191 → 118 overall, "for the day" wrong 48 → 72.
+// tide-closed since closedAt: the ramp's learned lag past the high for a
+// midday closure (lagReopen), floored on high water (highWaterReopen),
+// replaced for a closure posted at the open (postedAtOpenReopen), and pushed
+// past the close on storm water or when the closure won't lift before the
+// beach clears (lateOrNoHigh).
 func servedReopen(water []models.TidePrediction, closedAt, now time.Time, surge *SurgeContext, storm bool, sched Schedule, rp RampParams) time.Time {
 	reopen := lagReopen(reopenEstimate(water, closedAt, now), water, closedAt, now, sched, rp)
 	reopen = highWaterReopen(reopen, water, closedAt, surge)
 	if sched.OpensAt != nil {
-		reopen = postedAtOpenReopen(reopen, water, closedAt, *sched.OpensAt)
+		reopen = postedAtOpenReopen(reopen, water, closedAt, *sched.OpensAt, rp)
 	}
-	return forTheDay(reopen, storm || highNear(water, closedAt) == nil, sched)
+	return forTheDay(reopen, storm || lateOrNoHigh(water, closedAt, sched), sched)
 }
 
 // reopenPad is added to a ramp's learned lag for the midday reopen quote.
-// The county closes ~2h ahead of a high but reopens ~50 min after it (611
-// midday closures May–Nov 2026: reopen − peak median +0.84h, IQR +0.25 to
-// +1.26h), so the falling-limb mirror — symmetric about the peak — quoted
-// +2.2h and ran 1.4h late at the median. Peak + lag + reopenPad, never later
-// than the mirror: mean error 1.83 → 1.20h, ">90 min late" 46% → 10%,
-// ">30 min early" 7% → 11% (">60 min early" unchanged, 6–7%). 0 pad was
-// unbiased but 21% early; 45 min drifted back toward the mirror.
+// Against the ocean high the county closes a median 1.2–1.6h ahead and
+// reopens 1.5–2.2h after (mid-day closures May–Dec 2026), so the quote is
+// high + the ramp's lag + reopenPad. It is no longer capped by the
+// falling-limb mirror: on the ocean curve the mirror sits before the lag
+// (the county reopens later than the water alone would say) and quoted more
+// than 30 min early on 38% of closures against 18% without the cap. Pad 0
+// was 25% early, 30 min 18% (mean error 1.1h, >90 min late 12%).
 const reopenPad = 30 * time.Minute
 
-// lagReopen shortens est to peak + the ramp's lag + reopenPad for a closure
-// posted mid-day ahead of its high. A closure at the open, after its high,
-// or whose mirror already lands past the close (afternoon highs — the
-// county rarely reopens for the last half hour) keeps est, as does a lag
-// quote the clock has already passed (the closure is running long).
+// lagReopen replaces est with the high + the ramp's lag + reopenPad for a
+// closure posted mid-day ahead of its high. A closure at the open, after
+// its high, or already quoted past the close keeps est, as does a lag quote
+// the clock has already passed (the closure is running long).
 func lagReopen(est time.Time, water []models.TidePrediction, closedAt, now time.Time, sched Schedule, rp RampParams) time.Time {
 	if est.IsZero() || (sched.ClosesAt != nil && est.After(*sched.ClosesAt)) {
 		return est
@@ -769,14 +788,35 @@ func lagReopen(est time.Time, water []models.TidePrediction, closedAt, now time.
 	if peak == nil || !closedAt.Before(peak.Time) {
 		return est
 	}
-	if sched.OpensAt != nil && !closedAt.Before(sched.OpensAt.Add(-90*time.Minute)) && closedAt.Before(sched.OpensAt.Add(atOpenWindow)) {
+	if sched.OpensAt != nil && postedAtOpen(closedAt, *sched.OpensAt) {
 		return est
 	}
 	lag := peak.Time.Add(time.Duration(rp.LagMin)*time.Minute + reopenPad)
-	if !lag.After(now) || !lag.Before(est) {
+	if !lag.After(now) {
 		return est
 	}
 	return lag
+}
+
+// lateHighReach is how close to the day's end a high can peak and still see
+// its closure lifted: mid-day closures by the hours from their (ocean) high
+// to the close, May–Dec 2026, ran to the close 97–100% of the time inside
+// 2h, 79% at 3h, 42% at 4h, 9% at 5h. (On the river gauge this fell out of
+// the falling-limb mirror landing past the close; the ocean mirror is ~100
+// min earlier and promised 418 reopens that never came.) 3h / 3.5h / 4h:
+// promised-never 240 / 207 / 166 for 93 / 113 / 140 wrong "for the day".
+const lateHighReach = 210 * time.Minute
+
+// lateOrNoHigh reports a closure that won't lift before the beach clears:
+// posted with no high near it at all — a closure about the water, not a
+// passing peak, nothing to wait out (176 of 208 ran to the close, May–Dec
+// 2026) — or for a high within lateHighReach of the day's close.
+func lateOrNoHigh(water []models.TidePrediction, closedAt time.Time, sched Schedule) bool {
+	peak := highNear(water, closedAt)
+	if peak == nil {
+		return true
+	}
+	return sched.ClosesAt != nil && !peak.Time.Before(sched.ClosesAt.Add(-lateHighReach))
 }
 
 // highNear returns the high tide nearest t within peakMatchWindow — the
@@ -911,6 +951,11 @@ func BuildOutlook(now time.Time, ramps []models.RampStatusWithSince, params Para
 		if sched.OpensAt != nil && now.Before(*sched.OpensAt) {
 			ro.Risk = RiskClosedNow
 			ro.Reason = ReasonOvernight
+			ro.tideRisk = risk
+			if riskPeak != nil {
+				pt := riskPeak.Time
+				ro.tideRiskPeakAt = &pt
+			}
 			ro.Headline, ro.Detail, ro.Reopen = beforeOpenText(season, sched)
 			tideHold := riskPeak != nil && riskRank(risk) >= 1 && heldAtOpen(*riskPeak, risk, rp, *sched.OpensAt)
 			if riskPeak != nil && riskRank(risk) >= 1 && (tideHold || highWaterHold(surge)) {

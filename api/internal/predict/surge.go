@@ -16,7 +16,7 @@ import (
 // Pier ran +0.4–0.8 ft over prediction for weeks, then +1.2–1.6 ft on 9/24–25,
 // and a 2.43 ft predicted peak closed 26 of 27 ramps.
 //
-// There is no observing gauge in Volusia (8721164 and 8721147 are
+// There is no observing gauge in Volusia (8721120, 8721164 and 8721147 are
 // prediction-only), so the reading brackets the county: Trident Pier to the
 // south and Mayport to the north, which correlate at 0.84. Each gauge carries
 // its own datum bias (Trident runs ~+0.5 ft even on a normal day), so each is

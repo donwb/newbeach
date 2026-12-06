@@ -20,7 +20,7 @@ func ramp(id int64, accessID, status string) models.RampStatusWithSince {
 func testParams() Params {
 	return Params{
 		Version: paramsVersion,
-		Default: DefaultParams,
+		Default: toyDefault, HardOpenFt: toyHardOpen, HardCloseFt: toyHardClose,
 		Ramps: map[string]RampParams{
 			"NS-141": {ThresholdFt: 2.1, Accuracy: 0.71, NClosures: 121, CloseRate: 0.67, LeadMin: 120, LagMin: 80},
 			"NS-106": {ThresholdFt: 3.25, Accuracy: 0.76, NClosures: 47, CloseRate: 0.26, LeadMin: 94, LagMin: 53},
@@ -45,35 +45,36 @@ func TestClockRange(t *testing.T) {
 
 func TestRiskForPeak(t *testing.T) {
 	rp := RampParams{ThresholdFt: 2.6, CloseRate: 0.2}
-	assert.Equal(t, RiskLikely, riskForPeak(3.6, 0, rp, hardOpenFt, hardCloseFt), "hard close rule")
-	assert.Equal(t, RiskNone, riskForPeak(1.9, 0, rp, hardOpenFt, hardCloseFt), "hard open rule")
-	assert.Equal(t, RiskLikely, riskForPeak(2.95, 0, rp, hardOpenFt, hardCloseFt), "above threshold band")
-	assert.Equal(t, RiskPossible, riskForPeak(2.5, 0, rp, hardOpenFt, hardCloseFt), "inside band")
-	assert.Equal(t, RiskNone, riskForPeak(2.25, 0, rp, hardOpenFt, hardCloseFt), "below band, low close rate")
+	assert.Equal(t, RiskLikely, riskForPeak(3.6, 0, rp, toyHardOpen, toyHardClose), "hard close rule")
+	assert.Equal(t, RiskNone, riskForPeak(1.9, 0, rp, toyHardOpen, toyHardClose), "hard open rule")
+	assert.Equal(t, RiskLikely, riskForPeak(3.0, 0, rp, toyHardOpen, toyHardClose), "above threshold band")
+	assert.Equal(t, RiskPossible, riskForPeak(2.5, 0, rp, toyHardOpen, toyHardClose), "inside band")
+	assert.Equal(t, RiskNone, riskForPeak(2.2, 0, rp, toyHardOpen, toyHardClose), "below band, low close rate")
 
 	flipper := RampParams{ThresholdFt: 3.85, CloseRate: 0.42}
-	assert.Equal(t, RiskPossible, riskForPeak(2.6, 0, flipper, hardOpenFt, hardCloseFt), "mid-range flipper stays possible")
-	assert.Equal(t, RiskNone, riskForPeak(2.2, 0, flipper, hardOpenFt, hardCloseFt), "below action zone")
+	assert.Equal(t, RiskPossible, riskForPeak(2.6, 0, flipper, toyHardOpen, toyHardClose), "mid-range flipper stays possible")
+	assert.Equal(t, RiskNone, riskForPeak(2.2, 0, flipper, toyHardOpen, toyHardClose), "below action zone")
 
 	// The wave shift moves the learnable band, never the hard cutoffs.
-	assert.Equal(t, RiskPossible, riskForPeak(2.95, 0.5, rp, hardOpenFt, hardCloseFt), "calm raise demotes likely to possible")
-	assert.Equal(t, RiskNone, riskForPeak(2.5, 0.5, rp, hardOpenFt, hardCloseFt), "calm raise silences the band call")
-	assert.Equal(t, RiskPossible, riskForPeak(2.5, -0.4, rp, hardOpenFt, hardCloseFt), "swell never raises to likely — the possible band widens instead")
-	assert.Equal(t, RiskPossible, riskForPeak(2.0, -0.4, rp, 1.5, hardCloseFt), "swell widens the possible band downward")
-	assert.Equal(t, RiskLikely, riskForPeak(3.6, 0.8, rp, hardOpenFt, hardCloseFt), "hard close is immune to calm")
-	assert.Equal(t, RiskNone, riskForPeak(1.9, -0.8, rp, hardOpenFt, hardCloseFt), "hard open is immune to swell")
-	assert.Equal(t, RiskNone, riskForPeak(2.6, 0.5, flipper, hardOpenFt, hardCloseFt), "calm raise lifts the mid-range floor too")
+	assert.Equal(t, RiskPossible, riskForPeak(3.0, 0.5, rp, toyHardOpen, toyHardClose), "calm raise demotes likely to possible")
+	assert.Equal(t, RiskNone, riskForPeak(2.5, 0.5, rp, toyHardOpen, toyHardClose), "calm raise silences the band call")
+	assert.Equal(t, RiskPossible, riskForPeak(2.5, -0.4, rp, toyHardOpen, toyHardClose), "swell never raises to likely — the possible band widens instead")
+	assert.Equal(t, RiskPossible, riskForPeak(2.0, -0.4, rp, 1.5, toyHardClose), "swell widens the possible band downward")
+	assert.Equal(t, RiskLikely, riskForPeak(3.6, 0.8, rp, toyHardOpen, toyHardClose), "hard close is immune to calm")
+	assert.Equal(t, RiskNone, riskForPeak(1.9, -0.8, rp, toyHardOpen, toyHardClose), "hard open is immune to swell")
+	assert.Equal(t, RiskNone, riskForPeak(2.6, 0.5, flipper, toyHardOpen, toyHardClose), "calm raise lifts the mid-range floor too")
 }
 
-// A station with lower tidal amplitude (e.g. prod's 8721164 vs the analysis
-// station 8721147) must not have the fallback hard rules squash learned
+// A station on another height scale (a river gauge reads ~1.4 ft under the
+// ocean station) must not have the fallback hard rules squash learned
 // signals — the learned percentile cutoffs take over.
 func TestRiskForPeakScalesToStation(t *testing.T) {
 	rp := RampParams{ThresholdFt: 1.6, CloseRate: 0.6} // learned on a low-amplitude station
-	// With learned cutoffs for that station, a 1.95 peak is decisively above
-	// the threshold band → likely, even though the 8721147-scale fallback
-	// rule (≤2.0 → none) would have wrongly silenced it.
-	assert.Equal(t, RiskLikely, riskForPeak(1.95, 0, rp, 1.2, 2.8))
+	// With learned cutoffs for that station, a 2.0 peak is decisively above
+	// the threshold band → likely, even though the fallback rule for the
+	// model station (≤ hardOpenFt → none) would have wrongly silenced it.
+	assert.Equal(t, RiskLikely, riskForPeak(2.0, 0, rp, 1.2, 2.8))
+	assert.Equal(t, RiskNone, riskForPeak(2.0, 0, rp, hardOpenFt, hardCloseFt), "the fallback scale alone would have silenced it")
 	assert.Equal(t, RiskNone, riskForPeak(1.1, 0, rp, 1.2, 2.8), "below learned hard-open")
 	assert.Equal(t, RiskLikely, riskForPeak(2.9, 0, rp, 1.2, 2.8), "above learned hard-close")
 }
@@ -171,22 +172,33 @@ func TestBuildOutlookQuietDay(t *testing.T) {
 }
 
 func TestBuildOutlookClosedNow(t *testing.T) {
-	now, preds := afternoonScenario()
-	// Closed at 14:00 ET on the rising side of the 15:30 peak.
+	// Closed at 11:30 ET on the rising side of a 1pm peak.
+	preds := []models.TidePrediction{
+		{Time: et(16, 6, 50), Type: "L", Height: ptrF(0.2)},
+		h(et(16, 13, 0), 3.0),
+		{Time: et(16, 19, 10), Type: "L", Height: ptrF(0.2)},
+	}
 	closedRamp := ramp(1, "NS-141", "CLOSED FOR HIGH TIDE")
-	since := et(16, 14, 0)
+	since := et(16, 11, 30)
 	closedRamp.StatusSince = &since
 
-	out := BuildOutlook(et(16, 14, 30), []models.RampStatusWithSince{closedRamp}, testParams(), preds, nil, nil, nil)
+	out := BuildOutlook(et(16, 12, 0), []models.RampStatusWithSince{closedRamp}, testParams(), preds, nil, nil, nil)
 	ro := out.Ramps[0]
 	assert.Equal(t, RiskClosedNow, ro.Risk)
 	assert.Equal(t, "Closed for high tide", ro.Headline)
 	require.NotNil(t, ro.Reopen)
-	// Symmetric falling-limb crossing: closed 90m before peak → reopens
-	// ~90m after (≈17:00), rounded to the half hour.
-	assert.Equal(t, "often back open around 5pm", ro.Reopen.Label)
+	// The high + NS-141's 80 min lag + reopenPad ≈ 2:50pm, rounded to the
+	// half hour.
+	assert.Equal(t, "often back open around 3pm", ro.Reopen.Label)
 
-	_ = now
+	// The same closure for a high 3.5h before the day's close won't lift
+	// before the beach clears (lateHighReach).
+	_, afternoon := afternoonScenario() // 15:30 peak, 7pm close
+	late := et(16, 14, 0)
+	closedRamp.StatusSince = &late
+	out = BuildOutlook(et(16, 14, 30), []models.RampStatusWithSince{closedRamp}, testParams(), afternoon, nil, nil, nil)
+	require.NotNil(t, out.Ramps[0].Reopen)
+	assert.Equal(t, "may stay closed for the day", out.Ramps[0].Reopen.Label)
 }
 
 func TestBuildOutlookMetadataOverride(t *testing.T) {
@@ -498,7 +510,7 @@ func TestHighWaterReopen(t *testing.T) {
 // of a later high.
 func TestServePeakInPlaySurge(t *testing.T) {
 	closes := et(16, 18, 30)
-	peak := h(closes.Add(2*time.Hour+53*time.Minute), 2.8) // 9/26: 9:23pm vs a 6:30 close
+	peak := h(closes.Add(2*time.Hour), 2.8) // 9/26: an 8:29pm high vs a 6:30 close
 	assert.False(t, servePeakInPlay(peak, closes, 0))
 	assert.True(t, servePeakInPlay(peak, closes, 1.0), "+1 ft buys another half hour")
 	assert.False(t, servePeakInPlay(peak, closes, -1.0), "low water never shrinks the reach")
@@ -510,16 +522,16 @@ func TestBuildOutlookOpenLate(t *testing.T) {
 	ramps := []models.RampStatusWithSince{ramp(1, "NS-141", "CLOSED")}
 	preds := []models.TidePrediction{
 		{Time: et(16, 2, 0), Type: "L", Height: ptrF(0.1)},
-		h(et(16, 8, 30), 3.0), // NS-141 closes ~2h ahead of a high: already shut at the 8am open
+		h(et(16, 8, 30), 3.0), // NS-141 closes ~2h ahead of a high: already shut at the 8am open; high + openLateMinLag
 		{Time: et(16, 14, 40), Type: "L", Height: ptrF(0.3)},
 	}
 	ro := BuildOutlook(et(16, 6, 30), ramps, testParams(), preds, nil, nil, nil).Ramps[0]
 	assert.Equal(t, RiskClosedNow, ro.Risk, "closed right now is a fact")
 	assert.Equal(t, ReasonOvernight, ro.Reason)
 	assert.Equal(t, "Closed until morning", ro.Headline)
-	assert.Equal(t, "Opens around 8am, but the ~8:30am high tide could keep it closed until ~10:30am", ro.Detail)
+	assert.Equal(t, "Opens around 8am, but the ~8:30am high tide could keep it closed until ~11:30am", ro.Detail)
 	require.NotNil(t, ro.Reopen)
-	assert.Equal(t, "may open late, ~10:30am, for the tide", ro.Reopen.Label)
+	assert.Equal(t, "may open late, ~11:30am, for the tide", ro.Reopen.Label)
 
 	// The city line hedges the open too — never "every ramp reopens around 8am".
 	two := []models.RampStatusWithSince{ramp(1, "NS-141", "CLOSED"), ramp(2, "NS-106", "CLOSED")}
@@ -530,12 +542,13 @@ func TestBuildOutlookOpenLate(t *testing.T) {
 	require.Len(t, out.Cities, 1)
 	assert.Equal(t, "Opens around 8am, but the high tide could keep any of them closed past it", out.Cities[0].Detail)
 
-	// A high just before the open is quoted like a closure posted after
-	// its peak, so the number holds when the county posts it.
-	before := []models.TidePrediction{h(et(16, 7, 40), 3.0), {Time: et(16, 13, 50), Type: "L", Height: ptrF(0.3)}}
+	// A high just before the open: the county holds the ramp a while once
+	// it is on the beach, so the quote is at least open + openHoldFloor —
+	// here later than the high + openLateMinLag.
+	before := []models.TidePrediction{h(et(16, 7, 10), 3.0), {Time: et(16, 13, 20), Type: "L", Height: ptrF(0.3)}}
 	pre := BuildOutlook(et(16, 6, 30), ramps, testParams(), before, nil, nil, nil).Ramps[0]
 	require.NotNil(t, pre.Reopen)
-	assert.Equal(t, "may open late, ~"+fmtClock(roundNearest30(et(16, 7, 40).Add(postedAfterPeakLag)))+", for the tide", pre.Reopen.Label)
+	assert.Equal(t, "may open late, ~"+fmtClock(roundNearest30(et(16, 8, 0).Add(openHoldFloor)))+", for the tide", pre.Reopen.Label)
 
 	// A high well before the open is gone by then: plain open copy.
 	early := []models.TidePrediction{h(et(16, 4, 0), 3.0), {Time: et(16, 10, 10), Type: "L", Height: ptrF(0.3)}}
@@ -543,16 +556,21 @@ func TestBuildOutlookOpenLate(t *testing.T) {
 	assert.Equal(t, "Beach driving opens around 8am, once ramps are cleared for turtles", plain.Detail)
 }
 
-// A closure the county posts at the open after the high has passed runs
-// long; the estimate is peak + postedAfterPeakLag, not low tide + 90 min.
+// A closure the county posts at the open is quoted like the pre-open
+// warning for the same high (openLateUntil), whichever side of the open the
+// high falls on — not the low tide + 90 min fallback.
 func TestPostedAtOpenReopen(t *testing.T) {
-	water := []models.TidePrediction{h(et(16, 7, 40), 3.0), {Time: et(16, 13, 50), Type: "L", Height: ptrF(0.3)}}
+	water := []models.TidePrediction{h(et(16, 7, 10), 3.0), {Time: et(16, 13, 20), Type: "L", Height: ptrF(0.3)}}
 	opens := et(16, 8, 0)
 	fallback := et(16, 15, 20)
-	assert.Equal(t, et(16, 7, 40).Add(postedAfterPeakLag), postedAtOpenReopen(fallback, water, et(16, 8, 2), opens))
-	assert.Equal(t, fallback, postedAtOpenReopen(fallback, water, et(16, 11, 0), opens), "mid-day postings keep their estimate")
+	rp := RampParams{LagMin: 120}
+	assert.Equal(t, opens.Add(openHoldFloor), postedAtOpenReopen(fallback, water, et(16, 8, 2), opens, rp), "high before the open: the hold floor")
+	assert.Equal(t, fallback, postedAtOpenReopen(fallback, water, et(16, 11, 0), opens, rp), "mid-day postings keep their estimate")
 	rising := []models.TidePrediction{h(et(16, 9, 5), 3.0)}
-	assert.Equal(t, fallback, postedAtOpenReopen(fallback, rising, et(16, 8, 2), opens), "peak still ahead: the mirror stands")
+	assert.Equal(t, et(16, 9, 5).Add(openLateMinLag), postedAtOpenReopen(fallback, rising, et(16, 8, 2), opens, rp), "high after the open: high + the minimum lag")
+	slow := RampParams{LagMin: 200}
+	assert.Equal(t, et(16, 9, 5).Add(200*time.Minute), postedAtOpenReopen(fallback, rising, et(16, 8, 2), opens, slow), "a ramp's own longer lag wins")
+	assert.Equal(t, fallback, postedAtOpenReopen(fallback, nil, et(16, 8, 2), opens, rp), "no high near it: nothing to hang a time on")
 }
 
 // A "likely" high holds the open from hours out — the county posts the
@@ -560,18 +578,18 @@ func TestPostedAtOpenReopen(t *testing.T) {
 // the lead rule.
 func TestBuildOutlookOpenLateLikelyReach(t *testing.T) {
 	preds := []models.TidePrediction{
-		{Time: et(16, 5, 10), Type: "L", Height: ptrF(0.1)},
-		h(et(16, 11, 30), 3.0), // 3.5h after the 8am open
-		{Time: et(16, 17, 45), Type: "L", Height: ptrF(0.3)},
+		{Time: et(16, 4, 10), Type: "L", Height: ptrF(0.1)},
+		h(et(16, 10, 30), 3.0), // 2.5h after the 8am open
+		{Time: et(16, 16, 45), Type: "L", Height: ptrF(0.3)},
 	}
 	likely := BuildOutlook(et(16, 6, 30), []models.RampStatusWithSince{ramp(1, "NS-141", "CLOSED")}, testParams(), preds, nil, nil, nil).Ramps[0]
 	require.NotNil(t, likely.openLate, "NS-141 (2.1 ft) is likely at 3.0 ft: the open may be held")
-	assert.Equal(t, "Opens around 8am, but the ~11:30am high tide could keep it closed until ~1:30pm", likely.Detail)
+	assert.Equal(t, "Opens around 8am, but the ~10:30am high tide could keep it closed until ~1:30pm", likely.Detail)
 
 	possible := BuildOutlook(et(16, 6, 30), []models.RampStatusWithSince{ramp(2, "NS-106", "CLOSED")}, testParams(), preds, nil, nil, nil).Ramps[0]
 	assert.Nil(t, possible.openLate, "NS-106 (3.25 ft) is only possible, and its lead starts after the open")
 
-	far := []models.TidePrediction{h(et(16, 12, 30), 3.0), {Time: et(16, 18, 45), Type: "L", Height: ptrF(0.3)}}
+	far := []models.TidePrediction{h(et(16, 11, 0), 3.0), {Time: et(16, 17, 15), Type: "L", Height: ptrF(0.3)}}
 	assert.Nil(t, BuildOutlook(et(16, 6, 30), []models.RampStatusWithSince{ramp(1, "NS-141", "CLOSED")}, testParams(), far, nil, nil, nil).Ramps[0].openLate,
 		"past likelyHoldReach the open goes ahead")
 }
@@ -600,11 +618,13 @@ func TestHeldAtOpen(t *testing.T) {
 		risk string
 		want bool
 	}{
-		{"high an hour before the open is gone", et(16, 7, 0), RiskLikely, false},
+		{"high two hours before the open is gone", et(16, 6, 0), RiskLikely, false},
+		{"high an hour before the open still holds it", et(16, 7, 0), RiskPossible, true},
+		{"high at the cutoff", et(16, 6, 20), RiskPossible, true},
 		{"possible, lead starts before the open", et(16, 9, 15), RiskPossible, true},
 		{"possible, lead starts after the open", et(16, 9, 45), RiskPossible, false},
-		{"likely, 4h out", et(16, 12, 0), RiskLikely, true},
-		{"likely, past the reach", et(16, 12, 15), RiskLikely, false},
+		{"likely, 2h45 out", et(16, 10, 45), RiskLikely, true},
+		{"likely, past the reach", et(16, 11, 0), RiskLikely, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -659,15 +679,31 @@ func TestServedReopen(t *testing.T) {
 		got := servedReopen(water, et(16, 11, 0), et(16, 14, 40), nil, false, sched, rp)
 		assert.Equal(t, reopenEstimate(water, et(16, 11, 0), et(16, 14, 40)), got)
 	})
-	t.Run("closure at the open keeps the mirror", func(t *testing.T) {
+	t.Run("closure at the open: the pre-open quote, not the mirror", func(t *testing.T) {
 		morning := []models.TidePrediction{
 			{Time: et(16, 3, 50), Type: "L", Height: ptrF(0.2)},
 			h(et(16, 10, 0), 3.0),
 			{Time: et(16, 16, 10), Type: "L", Height: ptrF(0.2)},
 		}
 		got := servedReopen(morning, et(16, 8, 2), et(16, 8, 22), nil, false, sched, rp)
-		assert.Equal(t, reopenEstimate(morning, et(16, 8, 2), et(16, 8, 22)), got)
-		assert.True(t, got.Before(*sched.ClosesAt))
+		assert.Equal(t, et(16, 10, 0).Add(openLateMinLag), got)
+		assert.Equal(t, openLateUntil(morning[1], rp, *sched.OpensAt), got, "the number the pre-open warning quoted")
+	})
+	t.Run("a high inside lateHighReach of the close: for the day", func(t *testing.T) {
+		evening := []models.TidePrediction{
+			{Time: et(16, 9, 50), Type: "L", Height: ptrF(0.2)},
+			h(et(16, 16, 0), 3.0),
+			{Time: et(16, 22, 10), Type: "L", Height: ptrF(0.2)},
+		}
+		got := servedReopen(evening, et(16, 14, 30), et(16, 14, 50), nil, false, sched, rp)
+		assert.True(t, got.After(*sched.ClosesAt), "3h before the 7pm close: it runs to the close")
+		earlier := []models.TidePrediction{
+			{Time: et(16, 8, 50), Type: "L", Height: ptrF(0.2)},
+			h(et(16, 15, 0), 3.0),
+			{Time: et(16, 21, 10), Type: "L", Height: ptrF(0.2)},
+		}
+		got = servedReopen(earlier, et(16, 13, 30), et(16, 13, 50), nil, false, sched, rp)
+		assert.Equal(t, et(16, 15, 0).Add(53*time.Minute+reopenPad), got, "4h before it: a time")
 	})
 	t.Run("storm water: for the day", func(t *testing.T) {
 		got := servedReopen(water, et(16, 11, 0), et(16, 11, 20), &SurgeContext{AnomalyFt: 1.3}, true, sched, rp)
@@ -689,17 +725,17 @@ func TestServedReopen(t *testing.T) {
 	})
 }
 
-// The evening reach runs to at least 9pm ET: off-season the beach clears at
-// a ~5pm sunset, and the county still closes ahead of an 8–8:45pm high.
+// The evening reach runs to at least 8pm ET: off-season the beach clears at
+// a ~5pm sunset, and the county still closes ahead of a 7–8pm high.
 func TestServePeakInPlayClockFloor(t *testing.T) {
 	novClose := time.Date(2026, 11, 8, 16, 50, 0, 0, eastern)
 	at := func(h, m int) models.TidePrediction {
 		return models.TidePrediction{Time: time.Date(2026, 11, 8, h, m, 0, 0, eastern), Type: "H", Height: ptrF(2.2)}
 	}
-	assert.True(t, servePeakInPlay(at(20, 44), novClose, 0), "11/9: 10 of 21 ramps closed for a 8:44pm high")
-	assert.False(t, servePeakInPlay(at(21, 25), novClose, 0), "11/10: a 9:25pm high closed none")
+	assert.True(t, servePeakInPlay(at(19, 48), novClose, 0), "11/9: 10 of 21 ramps closed for a 7:48pm high")
+	assert.False(t, servePeakInPlay(at(20, 27), novClose, 0), "11/10: an 8:27pm high closed none")
 
-	// Turtle season is unchanged: the 6:30 close + eveningReach is 9pm.
-	assert.True(t, servePeakInPlay(h(et(16, 20, 59), 2.8), et(16, 18, 30), 0))
-	assert.False(t, servePeakInPlay(h(et(16, 21, 1), 2.8), et(16, 18, 30), 0))
+	// Turtle season is unchanged: the 6:30 close + eveningReach is 8:05pm.
+	assert.True(t, servePeakInPlay(h(et(16, 20, 4), 2.8), et(16, 18, 30), 0))
+	assert.False(t, servePeakInPlay(h(et(16, 20, 6), 2.8), et(16, 18, 30), 0))
 }

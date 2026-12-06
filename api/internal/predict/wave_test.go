@@ -101,7 +101,7 @@ func syntheticWavePool(n int) []wavePeakSample {
 		if calm && peakFt < 3.0 {
 			label = false // flat ocean: the band above threshold stays open
 		}
-		pool = append(pool, wavePeakSample{peakFt: peakFt, thresholdFt: 2.6, label: label, waveFt: waveFt})
+		pool = append(pool, wavePeakSample{peakFt: peakFt, thresholdFt: 2.6, label: label, waveFt: waveFt, hardOpen: toyHardOpen, hardClose: toyHardClose})
 	}
 	return pool
 }

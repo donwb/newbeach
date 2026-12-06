@@ -141,9 +141,11 @@ func endOfDayText(season string, sched Schedule) (headline, detail, short string
 // itself lands after everyone has gone home.
 // namedAt is the clock time copy names for a tide extreme: when it reaches
 // the beach (the display station's matching extreme), falling back to the
-// model station's own time. Model timing — leads, lags, windows — stays on
-// peak.Time; only the "~X high tide" a reader checks against a tide chart
-// moves.
+// model station's own time — the same thing now that the model runs on the
+// display station (DisplayTime is nil). The split only matters for a
+// deployment pointed at another model station: its timing — leads, lags,
+// windows — stays on peak.Time, and only the "~X high tide" a reader checks
+// against a tide chart moves.
 func namedAt(p models.TidePrediction) time.Time {
 	if p.DisplayTime != nil {
 		return *p.DisplayTime

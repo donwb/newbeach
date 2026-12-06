@@ -62,7 +62,7 @@ Hosted on DigitalOcean App Platform. Push to `main` triggers CI (lint, test, bui
 ## Data Sources
 
 - **Ramp status:** Volusia County ArcGIS MapServer (8 status types across ~30 ramps in 5 cities)
-- **Tides:** NOAA Tides & Currents API — Station 8721164 (Ponce Inlet)
+- **Tides:** NOAA Tides & Currents API — Station 8721120 (Daytona Beach Shores, oceanside)
 - **Water temp:** NOAA stations 8721604 (Canaveral) + 8720218 (Jacksonville), averaged
 - **Weather:** NWS api.weather.gov — current conditions + 6-period forecast
 

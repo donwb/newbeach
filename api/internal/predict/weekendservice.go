@@ -107,14 +107,9 @@ func (s *WeekendService) build(ctx context.Context) (*WeekendOutlook, error) {
 		return nil, fmt.Errorf("loading ramps: %w", err)
 	}
 
-	params := Params{Default: DefaultParams}
-	if raw, err := database.GetSetting(ctx, s.pool, SettingsKey); err != nil {
-		slog.Warn("weekend outlook: reading params, using defaults", "err", err)
-	} else if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &params); err != nil {
-			slog.Warn("weekend outlook: unparseable params, using defaults", "err", err)
-			params = Params{Default: DefaultParams}
-		}
+	params, err := LoadParams(ctx, s.pool, s.noaa.TideStation(), "weekend outlook")
+	if err != nil {
+		return nil, err
 	}
 
 	// Verdict thresholds: experiential and live-tunable via the settings

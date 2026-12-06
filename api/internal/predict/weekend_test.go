@@ -42,7 +42,7 @@ func testRamps() []models.RampStatusWithSince {
 }
 
 func weekendTestParams() Params {
-	return Params{Default: DefaultParams}
+	return toyParams()
 }
 
 // flatLand builds an hourly land forecast covering [from, to) with the given

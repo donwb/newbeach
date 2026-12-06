@@ -21,7 +21,7 @@ func flatLevels(station string, from, to time.Time, residualFt float64) []models
 }
 
 func surgeParams() Params {
-	return Params{Default: DefaultParams, Surge: &SurgeParams{BaselineFt: map[string]float64{"A": 0.5, "B": 0.25}}}
+	return Params{Default: toyDefault, HardOpenFt: toyHardOpen, HardCloseFt: toyHardClose, Surge: &SurgeParams{BaselineFt: map[string]float64{"A": 0.5, "B": 0.25}}}
 }
 
 func TestTrainSurgeParams(t *testing.T) {
@@ -149,7 +149,7 @@ func TestWithSurge(t *testing.T) {
 	assert.Equal(t, 2.5, *preds[1].Height, "the caller's predictions are never mutated")
 
 	t.Run("nil everywhere is the predicted-tide engine exactly", func(t *testing.T) {
-		out, ctx := Params{Default: DefaultParams}.withSurge(preds, levels, now)
+		out, ctx := toyParams().withSurge(preds, levels, now)
 		assert.Equal(t, preds, out)
 		assert.Nil(t, ctx)
 		out, ctx = p.withSurge(preds, nil, now)
@@ -172,9 +172,9 @@ func TestBuildOutlookSurge(t *testing.T) {
 	now := et(16, 9, 0)
 	preds := []models.TidePrediction{h(et(16, 14, 0), 2.4), {Time: et(16, 20, 0), Type: "L", Height: new(float64)}}
 	params := Params{
-		Default:     DefaultParams,
-		HardOpenFt:  2.0,
-		HardCloseFt: 3.5,
+		Default:     toyDefault,
+		HardOpenFt:  toyHardOpen,
+		HardCloseFt: toyHardClose,
 		Ramps:       map[string]RampParams{"NS-141": {ThresholdFt: 2.9, CloseRate: 0.2, LeadMin: 90, LagMin: 60}},
 		Surge:       &SurgeParams{BaselineFt: map[string]float64{"A": 0.5}},
 	}
