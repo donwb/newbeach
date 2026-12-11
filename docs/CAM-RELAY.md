@@ -263,7 +263,9 @@ mislead. **Fix: IPv6 off on the Studio's active interface** (Wi-Fi, en1):
 **A camera's YouTube video ID changed** (stream restarted under a new ID — this is
 what "Ormond Beach offline" looks like): update the roster row's `youtube_url`
 (`POST /api/v2/admin/cameras/<id>/stream` only sets hls_url; youtube_url is a DB
-change), then kickstart the restreamer or wait for the 6h refresh.
+change, done as a numbered migration that applies at deploy: 005, 013, 015. Find
+the new ID with `yt-dlp --flat-playlist --print "%(id)s %(live_status)s %(title)s"
+<channel>/streams`), then kickstart the restreamer or wait for the 6h refresh.
 
 **Add/remove a camera:** insert/delete the `cameras` row (id, name, location,
 youtube_url, sort_order) and set `stream_url` to

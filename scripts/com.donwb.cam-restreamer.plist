@@ -38,5 +38,11 @@
     <string>/tmp/cam-restreamer.launchd.log</string>
     <key>ThrottleInterval</key>
     <integer>30</integer>
+    <!-- Without this launchd runs the job at reduced priority (pri 20 vs 31),
+         and a CPU-bound job elsewhere on the Mac starves it: on 2026-12-11 a
+         20-core compute run pushed yt-dlp's PO-token step (deno, 1s normally)
+         past its 15s timeout and every cam stayed down for hours. -->
+    <key>ProcessType</key>
+    <string>Interactive</string>
 </dict>
 </plist>
