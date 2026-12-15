@@ -4,7 +4,7 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-12-11
+last_verified: 2026-12-14
 summary: All platforms live on 1.4 (iOS 46, tvOS 47); iOS + tvOS 1.4.1 (49) on TestFlight with cam stills and a LIVE/STILL indicator (web live with both); all five cams live (Ormond-by-the-Sea back 2026-12-11 on a new county broadcast); cam watchdog (scripted self-heal, headless Claude escalation, email alerts) running on the Studio since 2026-11-25; tides shown to users moved from a river gauge to an oceanside station 2026-11-29, and the prediction model followed 2026-12-06 (params v10)
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
@@ -22,6 +22,7 @@ dispatches:
 ---
 
 ## Top open items
+00000. **Check the board at the morning open on 2026-12-15.** The county GIS server (`maps5.vcgov.org`) started hanging at about 7:02pm ET on 2026-12-14 and was still down at 10:50pm; ramp statuses are frozen at the overnight `CLOSED`. The ingester retries every cycle and needs nothing from us. If the county is still down at the open, the board will show last night's `CLOSED`; `GET /api/v2/health` shows the ingester state.
 0000. **Reply to the New Smyrna user who caught the tide station.** A draft is in the 2026-11-29 session. Oceanside tides went live that day (d8b094d).
 000a. **Watch the model on the ocean station (params v10, 2026-12-06).** The model now trains and serves on 8721120, with every hand-measured timing rule re-measured on that clock. Check the pre-open copy on mornings with a high near the sunrise open, and the scorecard for a week. Known and unfixed: a high about an hour before the open still draws "could keep it closed until ~9:30am", and on 12/6 the county opened anyway; that warning has been right about four mornings in five this off-season. Summer pre-open noise is now gated (params v11): a "possible" high only draws the warning while such highs have been holding ramps over the trailing three weeks; the gate is idle until spring because fall and winter warnings are nearly all "likely".
 000. **Watch the fall prediction review (params v8, 11/12) in prod.** Check `GET /api/v2/admin/prediction/scorecard` across the next week or two and the pre-open copy on high-tide mornings. The open question is November: highs the model calls "possible" have held 55/57 ramp-mornings since 11/9, maybe because the beach is narrower after the storms. If December keeps doing that, revisit the recency-window threshold (tried 11/12, neutral overall). Re-run the assessment with `scripts/predict-assess.py` (CLAUDE.md, Prediction → fall review).
@@ -45,7 +46,8 @@ dispatches:
 - **NSB cam came back 2026-10-01** after being dark upstream since 9/19 (county encoder). Nothing was migrated; the restreamer self-recovered as designed. Keep the Ormond playbook (new ID → migration → deploy) for the day a broadcast goes private or is replaced.
 - **Cams depend on the home Mac Studio** (residential IP restreaming to the cams.donwb.com relay), which is a single point of failure. It has had sleep outages. Runbook: `docs/CAM-RELAY.md`.
 - **The county rotates YouTube broadcast IDs without notice.** Ormond Beach has rotated twice: fixed by migration 013 and back since 2026-09-16. Expect it to happen again.
-- **County GIS is an unstable upstream.** It renumbered every OBJECTID once (ff3a353 + migration 006), and that could recur.
+- **County GIS is an unstable upstream.** It renumbered every OBJECTID once (ff3a353 + migration 006), and that could recur. It also hangs: on 2026-12-14 queries timed out from 7:02pm ET (from prod and from a home IP alike), freezing ramp statuses.
+- **Water temperature comes from one gauge, Mayport (8720218), about 90 miles north.** Trident Pier (8721604) was dropped 2026-12-14 with its sensor dark since at least 2026-11-01. If Mayport goes dark too, the temperature disappears. A local alternative, untested: sea temperature from the Ponce Inlet buoy (41113), which needs a code change.
 - **Ask spends money per question** (`claude-opus-5` typed, `claude-sonnet-5` spoken; the common shapes cost nothing via the quick path). The only gate is the chat key, which only Don's devices hold. `chat.done` logs usage per request.
 - **The bundle ID is permanently frozen at `com.donwb.BeachRampTV`** for every platform. This was accepted deliberately and users never see it.
 

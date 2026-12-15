@@ -2,6 +2,10 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-14
+- 2026-12-14: Don: "it seems the ramp checks are failing?" They were, at the county's end. `maps5.vcgov.org` began hanging at about 7:02pm ET: every ingester query timed out after three attempts (one poll cycle took 9 minutes, 6 of 8 queries failed), and the same query from the Studio connected in 0.1 s and then got no bytes for 40 s, so it was not a DigitalOcean egress block. Nothing was changed for it; all 27 ramps were already at the overnight `CLOSED`. Still down at 10:50pm ET.
+- 2026-12-14 (later): The logs also showed "failed to fetch water temp" for Trident Pier (8721604) several times a minute. NOAA has no temperature data for that gauge since at least 11/1. Don said to drop it: `NOAA_TEMP_STATIONS` is now `8720218` (Mayport) in the live spec and the repo (9a83b72). The displayed temperature is unchanged (66°F, it was already Mayport alone) and the errors stopped after the deploy. Don passed on a local source for now ("its cold thats all i need to know").
+
 ## 2026-12-11
 - 2026-12-11: Don: "can you check the camera status." Four of five cams had been down since the noon URL rollover (all five until 14:39). Cause: a 20-core compute job in another repo had the Studio at load 33, and launchd runs the restreamer at reduced priority (20 vs 31), so yt-dlp's PO-token step (deno, 1 s normally, 53 s at background priority) blew its 15 s timeout on every resolve. A plain kickstart failed the same way. Fix: `ProcessType Interactive` on the restreamer plist, reloaded; nsb, ponce-inlet, dunlawton and ormond-beach were serving 30 s later with the compute job untouched. Separately the Ormond-By-The-Sea broadcast had ended (`post_live`); migration 015 points the roster at the new video `P3UsFFhbko0` (f9e2eb7). The watchdog emailed at 12:17 but its headless Claude escalation was killed (exit 143) and fixed nothing. After the deploy and a kickstart at 17:50 all five cams served, Ormond-By-The-Sea for the first time since its feed froze; its blocker is cleared.
 
