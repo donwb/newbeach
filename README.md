@@ -8,6 +8,12 @@ Real-time beach access ramp status, tide data, and weather for Volusia County, F
 
 Volusia County operates ~30 vehicle beach access ramps that open and close throughout the day based on tides, weather, capacity, and turtle nesting. This app polls the county GIS system every 60 seconds and serves that data alongside NOAA tide predictions, water temperature, and NWS weather — so you can check conditions before you load up the truck.
 
+### Reading the board
+
+- The web board checks the oldest ramp observation and the last clean county poll. After 150 seconds it shows the last known status. A successful request to the website alone cannot refresh that timestamp.
+- Salty is the local voice for surf and beach commentary. The board keeps closure times, risk and warnings separate from the jokes. The same condition gets the same line across refreshes within each Eastern daypart.
+- Apple build 51 includes the freshness fix and city commentary. The widgets use their own 30-minute stale threshold.
+
 ## Platforms
 
 | Platform | Tech | What You See |
@@ -84,7 +90,9 @@ v2 endpoints power the website, Apple apps, and TRMNL display:
 | `GET /api/v2/weather` | Current conditions + forecast |
 | `GET /api/v2/activity` | Recent status changes feed |
 | `GET /api/v2/config` | Client configuration |
-| `GET /api/v2/health` | Health check |
+| `GET /api/v2/health` | Service health, latest polling attempt and last clean poll |
+| `GET /api/v2/outlook` | Ramp forecasts, city verdicts with optional commentary and surf report |
+| `GET /api/v2/outlook/weekend` | Six-day beach outlook when enabled |
 
 ## Built With
 

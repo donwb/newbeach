@@ -112,6 +112,13 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   `DEVELOPER_DIR="/Applications/Xcode copy.app/Contents/Developer" make flight ARGS="--only ios --yes"`.
   The fold code (`Views/Board/FoldSeam.swift`) is gated on
   `canImport(SwiftUICore, _version: 8.0.85)` so 26.3 still builds (compiled out).
+- **Signing from a background shell (2026-12-16).** If an archive fails at
+  CodeSign with `errSecInternalComponent`, check whether the login keychain is
+  unlocked in that session. On this Studio a background shell could see the
+  certificates but could not prompt. Running the same flight from the logged-in
+  console's Terminal succeeded. If the build number was already bumped, use
+  `--no-bump --yes` with the Xcode override above. Check both upload logs first
+  and add `--only` for the remaining platform if one already succeeded.
 - **iPhone Duo layout.** Closed (466×678, compact) gets the iPhone board; open as a book
   (951×669 incl. an 84pt system strip, regular) gets the iPad landscape board with both
   splits on the hinge at x=475 (`FoldSeam`: the `.division` reserved region, else the
@@ -227,7 +234,7 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   per condition. The Eastern date and daypart (morning before 11, midday before
   4, then evening) rotate them consistently across devices, including weekly
   Saturday visits. Keep the voice dry and local. Save Flagler Ave for NSB.
-  There is no personality setting. The weekend headline rotates only for two
+  Don chose one voice for its dry local humor. There is no personality setting. The weekend headline rotates only for two
   great days. Web-only tide, water and wind asides live in `web/js/views/stat.js`.
   The existing all-open headline and quiet detail still rotate independently.
   Closure facts, times, confidence, stale warnings and NWS risk stay literal.
