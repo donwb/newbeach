@@ -9,7 +9,7 @@ final class WatchViewModel {
     var ramps: [Ramp] = []
     var config: AppConfig?
     var isLoading = false
-    var errorMessage: String?
+    var rampsVerifiedAt: Date?
 
     /// Show NSB ramps by default, with ability to see all.
     var showAllCities = false
@@ -51,7 +51,6 @@ final class WatchViewModel {
     @MainActor
     func loadAll() async {
         isLoading = true
-        errorMessage = nil
 
         async let rampsResult: () = loadRamps()
         async let configResult: () = loadConfig()
@@ -83,10 +82,8 @@ final class WatchViewModel {
     private func loadRamps() async {
         if let snapshot = await SnapshotLoader.fresh(maxAge: 60, api: api) {
             ramps = snapshot.ramps
-            if snapshot.age() > 60 { errorMessage = "Failed to load ramps" }
+            rampsVerifiedAt = snapshot.rampsVerifiedAt
             WidgetCenter.shared.reloadAllTimelines()
-        } else {
-            errorMessage = "Failed to load ramps"
         }
     }
 

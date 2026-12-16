@@ -13,7 +13,6 @@ final class BeachViewModel {
     var tideChart: TideChartData?
     var weather: WeatherInfo?
     var config: AppConfig?
-    var health: HealthStatus?
     /// Server-side open/close prediction. Non-critical: nil (old server or
     /// failed fetch) hides the board hints and detail outlook line.
     var outlook: Outlook?
@@ -49,9 +48,8 @@ final class BeachViewModel {
     /// button): the board scrolls to Ask and the mic starts listening.
     var askListenToken = 0
 
-    /// When ramps last loaded successfully. Feeds the stale state alongside
-    /// the server's own feed timestamp.
-    private(set) var lastSuccessfulRefresh: Date?
+    /// Last verified observation for the entire board.
+    private(set) var rampsVerifiedAt: Date?
 
     /// QA hook (`--simulate-stale`): backdates the data so the stale board
     /// state can be reviewed without unplugging the ingester.
@@ -80,19 +78,9 @@ final class BeachViewModel {
     var limitedCount: Int { cityRamps.filter { $0.category == .limited }.count }
     var closedCount: Int { cityRamps.filter { $0.category == .closed }.count }
 
-    /// Age of the board data: the older of "since we last fetched" and the
-    /// server's own GIS-poll timestamp, so a dead ingester behind a healthy
-    /// API still reads stale.
     func dataAge(now: Date = Date()) -> TimeInterval? {
         if Self.simulateStale { return 45 * 60 }
-        var ages: [TimeInterval] = []
-        if let lastSuccessfulRefresh {
-            ages.append(now.timeIntervalSince(lastSuccessfulRefresh))
-        }
-        if let poll = health?.ingester?.lastPollAt {
-            ages.append(now.timeIntervalSince(poll))
-        }
-        return ages.max()
+        return rampsVerifiedAt.map { max(0, now.timeIntervalSince($0)) }
     }
 
     /// Whether the board should render the stale state.
@@ -466,7 +454,6 @@ final class BeachViewModel {
             group.addTask { await self.loadWeather() }
             group.addTask { await self.loadConfig() }
             group.addTask { await self.loadCameras() }
-            group.addTask { await self.loadHealth() }
             group.addTask { await self.loadOutlook() }
             group.addTask { await self.loadWeekend() }
         }
@@ -497,7 +484,7 @@ final class BeachViewModel {
     /// until the last load produced ramps.
     @MainActor
     private func publishSnapshot() {
-        guard !ramps.isEmpty, let fetchedAt = lastSuccessfulRefresh else { return }
+        guard !ramps.isEmpty, let fetchedAt = rampsVerifiedAt else { return }
         SnapshotStore.save(BoardSnapshot(
             ramps: ramps,
             tide: tideInfo,
@@ -517,8 +504,9 @@ final class BeachViewModel {
     @MainActor
     private func loadRamps() async {
         do {
-            ramps = try await api.fetchRamps()
-            lastSuccessfulRefresh = Date()
+            let feed = try await api.fetchRampFeed()
+            ramps = feed.ramps
+            rampsVerifiedAt = feed.verifiedAt
         } catch {
             // Stale state takes over via dataAge().
         }
@@ -537,11 +525,6 @@ final class BeachViewModel {
     @MainActor
     private func loadWeather() async {
         weather = (try? await api.fetchWeather()) ?? weather
-    }
-
-    @MainActor
-    private func loadHealth() async {
-        health = (try? await api.fetchHealth()) ?? health
     }
 
     @MainActor

@@ -149,7 +149,7 @@ struct BoardTimelineProvider: AppIntentTimelineProvider {
             solo = all.first { $0.accessID == configuration.ramp?.id } ?? all.first
         }
 
-        let stale = (snapshot?.age(now: date) ?? .infinity) > 30 * 60
+        let stale = (snapshot.map { date.timeIntervalSince($0.rampsVerifiedAt) } ?? .infinity) > 30 * 60
         return BoardEntry(date: date, cityName: city, ramps: ramps, soloRamp: solo,
                           tide: snapshot?.tide, tideChart: snapshot?.tideChart,
                           outlook: snapshot?.outlook,

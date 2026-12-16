@@ -95,12 +95,13 @@ type trmnlActivityEntry struct {
 // Tide and weather are omitted (null) when their upstream fetch fails so a
 // partial dashboard still renders.
 type trmnlResponse struct {
-	LocalTime string               `json:"local_time"`
-	LocalDate string               `json:"local_date"`
-	Ramps     []trmnlRamp          `json:"ramps"`
-	Tide      *trmnlTide           `json:"tide,omitempty"`
-	Weather   *trmnlWeather        `json:"weather,omitempty"`
-	Activity  []trmnlActivityEntry `json:"activity"`
+	RampsStale bool                 `json:"ramps_stale"`
+	LocalTime  string               `json:"local_time"`
+	LocalDate  string               `json:"local_date"`
+	Ramps      []trmnlRamp          `json:"ramps"`
+	Tide       *trmnlTide           `json:"tide,omitempty"`
+	Weather    *trmnlWeather        `json:"weather,omitempty"`
+	Activity   []trmnlActivityEntry `json:"activity"`
 }
 
 // HandleV2Trmnl returns the aggregate dashboard payload for the TRMNL X
@@ -128,10 +129,11 @@ func HandleV2Trmnl(pool *pgxpool.Pool, noaaClient *noaa.Client, weatherClient *w
 		sortRampsForDisplay(ramps)
 
 		resp := trmnlResponse{
-			LocalTime: formatClock(now),
-			LocalDate: now.Format("Mon, Jan 2"),
-			Ramps:     make([]trmnlRamp, 0, len(ramps)),
-			Activity:  []trmnlActivityEntry{},
+			LocalTime:  formatClock(now),
+			RampsStale: trmnlRampsStale(ramps, now),
+			LocalDate:  now.Format("Mon, Jan 2"),
+			Ramps:      make([]trmnlRamp, 0, len(ramps)),
+			Activity:   []trmnlActivityEntry{},
 		}
 
 		for _, r := range ramps {
@@ -428,4 +430,15 @@ func buildTrmnlActivity(history []models.RampHistoryEntry, city string, now time
 	}
 
 	return entries
+}
+
+// Assess observations at render time. The e-ink display may retain this
+// frame until its next scheduled refresh.
+func trmnlRampsStale(ramps []models.RampStatusWithSince, now time.Time) bool {
+	for _, ramp := range ramps {
+		if now.Sub(ramp.UpdatedAt) > 150*time.Second {
+			return true
+		}
+	}
+	return len(ramps) == 0
 }

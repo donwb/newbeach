@@ -52,7 +52,7 @@ export function createBoardView(store) {
         <span class="brand-sub">Volusia County, FL</span>
         <div class="topbar-right">
           <a class="app-link" href="https://apps.apple.com/us/app/volusia-beach-info/id6761724123" rel="noopener">Get the app <span class="chev">›</span></a>
-          <span class="freshness" id="freshness"><span class="dot"></span><span id="freshness-text">Live data</span></span>
+          <span class="freshness" id="freshness"><span class="dot"></span><span id="freshness-text">Waiting for data</span></span>
           <span class="phase-name" id="phase-name"></span>
           <span class="clock tabular" id="board-clock"></span>
         </div>
@@ -202,7 +202,7 @@ export function createBoardView(store) {
     sub(['outlook'], updateSurfLine);
     sub(['activity'], updateChanges);
     sub(['config', 'cameras', 'selectedCameraId'], updateCam);
-    sub(['health', 'stale', 'dataAgeMs', 'config'], updateChrome);
+    sub(['verifiedAt', 'stale', 'dataAgeMs', 'config'], updateChrome);
 
     const s = store.state;
     updateClock(s); updateCityControls(s); updateFiltersAndGrid(s); updateVerdict(s);
@@ -267,15 +267,11 @@ export function createBoardView(store) {
       const minutes = Math.max(1, Math.round((s.dataAgeMs || 0) / 60_000));
       $('#freshness-text').textContent = `Stale · ${minutes} min`;
     } else {
-      $('#freshness-text').textContent = 'Live data';
+      $('#freshness-text').textContent = s.verifiedAt == null ? 'Waiting for data' : 'Live data';
     }
     const station = s.config?.tide_station;
     $('#foot-sources').textContent = `NOAA ${station || ''} · NWS api.weather.gov · Volusia County feed`.replace('  ', ' ');
-    const lastPoll = s.health?.ingester?.last_poll_at;
-    const lastPollMs = lastPoll ? new Date(lastPoll).getTime() : NaN;
-    $('#foot-updated').textContent = Number.isFinite(lastPollMs) && lastPollMs > Date.UTC(2020, 0, 1)
-      ? `Updated ${clock(new Date(lastPollMs))}`
-      : '';
+    $('#foot-updated').textContent = s.verifiedAt == null ? '' : `Updated ${clock(new Date(s.verifiedAt))}`;
   }
 
   function updateCityControls(s) {

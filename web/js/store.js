@@ -11,7 +11,7 @@ export function createStore() {
     weather: null,        // /api/v2/weather payload
     activity: null,       // /api/v2/activity payload
     config: null,         // /api/v2/config payload
-    health: null,         // /api/v2/health payload
+    verifiedAt: null,     // oldest verified ramp observation, epoch ms
     outlook: null,        // /api/v2/outlook payload (server-side prediction)
     weekend: null,        // /api/v2/outlook/weekend payload (multi-day verdicts)
     cameras: null,        // /api/v2/cameras payload (roster + default_id)

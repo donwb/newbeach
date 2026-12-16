@@ -40,10 +40,20 @@ struct ContentView: View {
         List {
             // Status summary header
             Section {
-                HStack(spacing: 8) {
-                    StatusDot(count: viewModel.openCount, label: "Open", color: .watchStatusOpen)
-                    StatusDot(count: viewModel.limitedCount, label: "Ltd", color: .watchStatusLimited)
-                    StatusDot(count: viewModel.closedCount, label: "Closed", color: .watchStatusClosed)
+                TimelineView(.periodic(from: .now, by: 30)) { tick in
+                    VStack(spacing: 4) {
+                        if let verified = viewModel.rampsVerifiedAt,
+                           tick.date.timeIntervalSince(verified) > VerdictBuilder.staleThreshold {
+                            Text("Last known · \(verified, style: .relative) ago")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
+                        HStack(spacing: 8) {
+                            StatusDot(count: viewModel.openCount, label: "Open", color: .watchStatusOpen)
+                            StatusDot(count: viewModel.limitedCount, label: "Ltd", color: .watchStatusLimited)
+                            StatusDot(count: viewModel.closedCount, label: "Closed", color: .watchStatusClosed)
+                        }
+                    }
                 }
                 .listRowBackground(Color.clear)
             }

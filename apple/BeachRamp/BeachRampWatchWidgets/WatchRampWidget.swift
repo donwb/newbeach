@@ -97,7 +97,7 @@ struct WatchRampProvider: AppIntentTimelineProvider {
         let snapshot = await SnapshotLoader.cachedOrFetched()
         let ramps = snapshot?.ramps ?? (context.isPreview ? WatchRampEntry.sampleRamps : [])
         return Self.entry(city: city(configuration), at: .now, ramps: ramps,
-                          fetchedAt: snapshot?.fetchedAt ?? .now)
+                          fetchedAt: snapshot?.rampsVerifiedAt ?? .now)
     }
 
     func timeline(for configuration: WatchRampWidgetIntent, in context: Context) async -> Timeline<WatchRampEntry> {
@@ -111,7 +111,7 @@ struct WatchRampProvider: AppIntentTimelineProvider {
         )
         let entries = plan.entryDates.map { date in
             Self.entry(city: city(configuration), at: date, ramps: snapshot?.ramps ?? [],
-                       fetchedAt: snapshot?.fetchedAt)
+                       fetchedAt: snapshot?.rampsVerifiedAt)
         }
         return Timeline(entries: entries, policy: .after(plan.nextRefresh))
     }

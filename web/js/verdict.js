@@ -259,7 +259,7 @@ function staleVerdict(ramps, dataAgeMs) {
   return {
     category: 'limited',
     headline: `Last known: ${summary}`,
-    subline: `County feed unreachable for ${minutes} minute${minutes === 1 ? '' : 's'} · retrying every 60s · do not trust this page`,
+    subline: `Ramp data last verified ${minutes} minute${minutes === 1 ? '' : 's'} ago · retrying every 60s · do not trust this page`,
   };
 }
 

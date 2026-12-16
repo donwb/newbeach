@@ -161,7 +161,12 @@
   and assign their display status + CSS class.
 {% endcomment %}
 
+{% assign ramps_stale = false %}
+{% if IDX_0.data == blank %}{% assign ramps_stale = true %}{% endif %}
 {% for ramp in IDX_0.data %}
+  {% assign observed = ramp.last_updated | date: '%s' | plus: 0 %}
+  {% assign age = utc_now | minus: observed %}
+  {% if age > 150 %}{% assign ramps_stale = true %}{% endif %}
   {% case ramp.access_status %}
     {% when 'CLOSED FOR HIGH TIDE' %}{% assign _short = 'CLOSED-TIDE' %}
     {% when 'CLOSED - AT CAPACITY' %}{% assign _short = 'CLOSED-FULL' %}
@@ -196,7 +201,7 @@
     <span class="nsb-title">NSB Beach Ramps</span>
     <div class="nsb-header-right">
       <span class="nsb-water-temp">{{ IDX_1.water_temp_avg | round }}<span class="nsb-water-temp-unit">&deg;F</span></span>
-      <span class="nsb-clock">{{ local_ts | date: '%I:%M %p' }}</span>
+      <span class="nsb-clock">{% if ramps_stale %}STALE{% else %}{{ local_ts | date: '%I:%M %p' }}{% endif %}</span>
     </div>
   </div>
 

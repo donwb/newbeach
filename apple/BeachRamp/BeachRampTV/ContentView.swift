@@ -128,7 +128,7 @@ struct ContentView: View {
             #if DEBUG
             if Self.simulateStale {
                 viewModel.stopAutoRefresh()
-                viewModel.lastSuccessfulRefresh = Date().addingTimeInterval(-14 * 60)
+                viewModel.rampsVerifiedAt = Date().addingTimeInterval(-14 * 60)
             }
             applyLaunchSurface()
             if let url = Self.streamOverride { viewModel.videoStreamURL = url }

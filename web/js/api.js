@@ -17,8 +17,7 @@ async function fetchJSON(path, { timeoutMs = 15_000 } = {}) {
 
 /**
  * The board's data in one sweep. Individual failures resolve to null so a
- * flaky endpoint degrades that section instead of the page; `ok` reports
- * whether the core ramps fetch succeeded (drives the stale bookkeeping).
+ * flaky endpoint degrades that section instead of the page.
  */
 export async function loadAll() {
   const [ramps, tide, weather, activity, config, health, outlook, weekend, cameras] = await Promise.allSettled([
@@ -43,7 +42,6 @@ export async function loadAll() {
     outlook: value(outlook),
     weekend: value(weekend),
     cameras: value(cameras),
-    ok: ramps.status === 'fulfilled',
   };
 }
 
@@ -64,4 +62,24 @@ export async function refreshVideo() {
   const res = await fetch('/api/v2/video/refresh', { method: 'POST' });
   if (!res.ok) throw new Error(`video refresh -> ${res.status}`);
   return res.json();
+}
+
+// The ingester rewrites last_updated on every observation, even for unchanged
+// statuses. A successful HTTP request or an attempted poll proves nothing.
+// Keep the oldest observation as a bound even when health is unavailable
+// or the server hasn't completed a clean poll since startup.
+export function rampSnapshot(ramps, health, now = Date.now()) {
+  if (!Array.isArray(ramps) || !ramps.length) return null;
+  const valid = (ms) => Number.isFinite(ms) && ms > Date.UTC(2020, 0, 1);
+  const clean = Date.parse(health?.ingester?.last_clean_poll_at);
+  let verifiedAt = valid(clean) ? Math.min(now, clean) : null;
+  for (const ramp of ramps) {
+    const observed = Date.parse(ramp.last_updated);
+    if (!valid(observed)) {
+      if (!valid(clean)) return null;
+      continue;
+    }
+    verifiedAt = Math.min(verifiedAt ?? now, observed);
+  }
+  return { ramps, verifiedAt };
 }

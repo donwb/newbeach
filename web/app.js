@@ -8,7 +8,7 @@
  */
 
 import { createStore } from './js/store.js';
-import { loadAll } from './js/api.js';
+import { loadAll, rampSnapshot } from './js/api.js';
 import { startGroundEngine } from './js/sky.js';
 import { createRouter } from './js/router.js';
 import { createBoardView } from './js/views/board.js';
@@ -39,19 +39,13 @@ const clockFn = makeClock();
 const store = createStore();
 store.set({ now: clockFn() });
 
-let lastPollStamp = null; // ms epoch of the feed's last successful poll
-
-function recomputeStale() {
-  if (scenario === 'stale') {
-    store.set({ dataAgeMs: 14 * 60_000, stale: true });
-    document.documentElement.dataset.stale = 'true';
-    return;
-  }
-  if (lastPollStamp == null) return;
-  const age = Date.now() - lastPollStamp;
-  const stale = age > STALE_THRESHOLD_MS;
-  store.set({ dataAgeMs: age, stale });
+function recomputeStale(patch = {}) {
+  const verifiedAt = patch.verifiedAt ?? store.state.verifiedAt;
+  const age = scenario === 'stale' ? 14 * 60_000
+    : verifiedAt == null ? null : Math.max(0, Date.now() - verifiedAt);
+  const stale = age != null && age > STALE_THRESHOLD_MS;
   document.documentElement.dataset.stale = String(stale);
+  store.set({ ...patch, dataAgeMs: age, stale });
 }
 
 startGroundEngine({
@@ -86,8 +80,9 @@ function applyScenario(ramps) {
 
 async function poll() {
   const data = await loadAll();
-  const patch = {};
-  if (data.ramps) patch.ramps = applyScenario(data.ramps);
+  // Publish ramps and their age together. Health alone cannot refresh old rows.
+  const patch = rampSnapshot(data.ramps, data.health) ?? {};
+  if (patch.ramps) patch.ramps = applyScenario(patch.ramps);
   if (data.tide) patch.tide = data.tide;
   if (data.weather) patch.weather = data.weather;
   if (data.activity) patch.activity = data.activity;
@@ -95,23 +90,7 @@ async function poll() {
   if (data.outlook) patch.outlook = data.outlook;
   if (data.weekend) patch.weekend = data.weekend;
   if (data.cameras) patch.cameras = data.cameras;
-  if (data.health) {
-    patch.health = data.health;
-    const stamp = data.health.ingester?.last_poll_at;
-    const ms = stamp ? new Date(stamp).getTime() : NaN;
-    // Right after a server boot the ingester hasn't polled yet and health
-    // reports Go's zero time (0001-01-01) — an insane stamp must not count.
-    if (Number.isFinite(ms) && ms > Date.UTC(2020, 0, 1)) {
-      lastPollStamp = ms;
-    } else if (data.ok) {
-      lastPollStamp = Date.now();
-    }
-  } else if (data.ok) {
-    // Ramps came through but health didn't — treat the fetch itself as proof of life.
-    lastPollStamp = Date.now();
-  }
-  store.set(patch);
-  recomputeStale();
+  recomputeStale(patch);
 }
 
 poll();

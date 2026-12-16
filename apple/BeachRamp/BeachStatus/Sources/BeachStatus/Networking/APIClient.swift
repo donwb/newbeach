@@ -118,8 +118,18 @@ public actor APIClient {
                       query: [URLQueryItem(name: "hours", value: String(hours))])
     }
 
-    /// Fetch service health. `ingester.lastPollAt` is the real GIS feed
-    /// timestamp — the input to the stale-board state.
+    /// Only a new ramp response can advance the board's freshness.
+    /// When health is unavailable the row timestamps still bound its age.
+    public func fetchRampFeed() async throws -> RampFeed {
+        async let health = try? fetchHealth()
+        let ramps = try await fetchRamps()
+        guard let feed = RampFeed(ramps: ramps, health: await health) else {
+            throw APIError.invalidResponse
+        }
+        return feed
+    }
+
+    /// Fetch service health.
     public func fetchHealth() async throws -> HealthStatus {
         try await get("/api/v2/health")
     }

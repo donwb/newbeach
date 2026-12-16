@@ -23,6 +23,12 @@ public struct BoardSnapshot: Codable, Sendable {
         self.fetchedAt = fetchedAt
     }
 
+    /// Keep the widget refresh budget based on fetch time, but use county
+    /// observation time for the stale label, including on older cached files.
+    public var rampsVerifiedAt: Date {
+        min(fetchedAt, ramps.compactMap(\.lastUpdated).min() ?? fetchedAt)
+    }
+
     /// Age of the snapshot relative to `now`.
     public func age(now: Date = Date()) -> TimeInterval {
         now.timeIntervalSince(fetchedAt)

@@ -116,7 +116,7 @@ struct VerdictBuilderTests {
         )
         #expect(verdict.category == .limited)
         #expect(verdict.headline == "Last known: five open")
-        #expect(verdict.subline == "County feed unreachable for 14 minutes · retrying every 60s · do not trust this board")
+        #expect(verdict.subline == "Ramp data last verified 14 minutes ago · retrying every 60s · do not trust this board")
     }
 
     @Test func staleWithExceptionNamesIt() {

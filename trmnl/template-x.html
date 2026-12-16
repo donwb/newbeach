@@ -316,7 +316,7 @@
       {% if weather %}<span>Air {{ weather.temp_f }}&deg;</span>{% endif %}
       {% if tide %}<span>Water {{ tide.water_temp_f }}&deg;</span>{% endif %}
       <span class="xb-dim">{{ local_date }}</span>
-      <span class="xb-dim">Updated {{ local_time }}</span>
+      <span class="xb-dim">{% if ramps_stale %}Ramps stale{% else %}Updated {{ local_time }}{% endif %}</span>
     </div>
   </div>
 

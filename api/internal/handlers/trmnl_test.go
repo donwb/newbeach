@@ -285,3 +285,13 @@ func TestBuildTrmnlActivityCap(t *testing.T) {
 	entries := buildTrmnlActivity(history, city, now)
 	assert.Len(t, entries, 6)
 }
+
+func TestTrmnlRampsStale(t *testing.T) {
+	now := time.Now()
+	ramps := make([]models.RampStatusWithSince, 2)
+	ramps[0].UpdatedAt = now
+	ramps[1].UpdatedAt = now.Add(-150 * time.Second)
+	assert.False(t, trmnlRampsStale(ramps, now))
+	assert.True(t, trmnlRampsStale(ramps, now.Add(time.Second)))
+	assert.True(t, trmnlRampsStale(nil, now))
+}

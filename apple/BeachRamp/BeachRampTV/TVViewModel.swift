@@ -129,15 +129,15 @@ final class TVViewModel {
 
     // MARK: - Freshness
 
-    /// When the safety-critical ramps feed last loaded successfully. Tide,
+    /// When the full ramps feed was last verified. Tide,
     /// weather, and camera failures degrade their own tiles only; this stamp
     /// is what the freshness chip and stale treatment speak for.
-    var lastSuccessfulRefresh: Date?
+    var rampsVerifiedAt: Date?
 
     /// Age of the ramp data, or nil before the first successful load.
     /// Recomputed whenever the board re-renders (the 30-second clock tick).
     var dataAge: TimeInterval? {
-        lastSuccessfulRefresh.map { Date().timeIntervalSince($0) }
+        rampsVerifiedAt.map { Date().timeIntervalSince($0) }
     }
 
     /// Stale after two missed 60-second refresh cycles.
@@ -397,8 +397,9 @@ final class TVViewModel {
     @MainActor
     private func loadRamps() async {
         do {
-            ramps = try await api.fetchRamps()
-            lastSuccessfulRefresh = Date()
+            let feed = try await api.fetchRampFeed()
+            ramps = feed.ramps
+            rampsVerifiedAt = feed.verifiedAt
         } catch {
             // Keep last-good data — the board renders it muted with the
             // freshness chip and "Last known:" verdict once stale.

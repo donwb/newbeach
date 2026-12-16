@@ -1,7 +1,6 @@
 import Foundation
 
-/// Response of `/api/v2/health`. `ingester.lastPollAt` is the real GIS feed
-/// timestamp — the input to the stale-feed state.
+/// Response of `/api/v2/health`. lastPollAt includes failed attempts.
 public struct HealthStatus: Codable, Sendable {
     public struct Ingester: Codable, Sendable {
         public let status: String

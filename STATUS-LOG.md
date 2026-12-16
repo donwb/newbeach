@@ -2,6 +2,9 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-15
+- The public health endpoint reported a clean county poll at 5:59pm ET with all 27 ramp rows updated in that minute. The exact recovery time is unknown. Reproduced a false “Live data” indication with a failed poll 30 seconds ago and the last clean poll six minutes ago. The web, iOS and tvOS fix checks both the last clean poll and the oldest observation. Watch, widgets and TRMNL also use observation times. Swift and web regression tests, unsigned Apple builds, Go tests, vet and staticcheck passed. TestFlight and TRMNL plugin updates are separate from the web deployment.
+
 ## 2026-12-14
 - 2026-12-14: Don: "it seems the ramp checks are failing?" They were, at the county's end. `maps5.vcgov.org` began hanging at about 7:02pm ET: every ingester query timed out after three attempts (one poll cycle took 9 minutes, 6 of 8 queries failed), and the same query from the Studio connected in 0.1 s and then got no bytes for 40 s, so it was not a DigitalOcean egress block. Nothing was changed for it; all 27 ramps were already at the overnight `CLOSED`. Still down at 10:50pm ET.
 - 2026-12-14 (later): The logs also showed "failed to fetch water temp" for Trident Pier (8721604) several times a minute. NOAA has no temperature data for that gauge since at least 11/1. Don said to drop it: `NOAA_TEMP_STATIONS` is now `8720218` (Mayport) in the live spec and the repo (9a83b72). The displayed temperature is unchanged (66°F, it was already Mayport alone) and the errors stopped after the deploy. Don passed on a local source for now ("its cold thats all i need to know").

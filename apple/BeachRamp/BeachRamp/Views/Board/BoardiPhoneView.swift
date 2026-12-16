@@ -114,7 +114,7 @@ struct BoardiPhoneView: View {
             Rectangle().fill(t.rule).frame(height: 2)
                 .padding(.top, 14)
 
-            BoardFooterView(updatedAt: viewModel.lastSuccessfulRefresh)
+            BoardFooterView(updatedAt: viewModel.rampsVerifiedAt)
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
                 .padding(.bottom, 26)

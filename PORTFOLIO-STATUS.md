@@ -4,7 +4,7 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-12-14
+last_verified: 2026-12-15
 summary: All platforms live on 1.4 (iOS 46, tvOS 47); iOS + tvOS 1.4.1 (49) on TestFlight with cam stills and a LIVE/STILL indicator (web live with both); all five cams live (Ormond-by-the-Sea back 2026-12-11 on a new county broadcast); cam watchdog (scripted self-heal, headless Claude escalation, email alerts) running on the Studio since 2026-11-25; tides shown to users moved from a river gauge to an oceanside station 2026-11-29, and the prediction model followed 2026-12-06 (params v10)
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
@@ -22,7 +22,7 @@ dispatches:
 ---
 
 ## Top open items
-00000. **Check the board at the morning open on 2026-12-15.** The county GIS server (`maps5.vcgov.org`) started hanging at about 7:02pm ET on 2026-12-14 and was still down at 10:50pm; ramp statuses are frozen at the overnight `CLOSED`. The ingester retries every cycle and needs nothing from us. If the county is still down at the open, the board will show last night's `CLOSED`; `GET /api/v2/health` shows the ingester state.
+00000. **Ramp freshness follow-up.** The county feed had recovered by the December 15 evening check. The web and Apple boards now check the age of the oldest ramp observation and the last clean poll. The TRMNL templates need updating in the plugin settings after the API deploy. The Apple changes will ship with the next release.
 0000. **Reply to the New Smyrna user who caught the tide station.** A draft is in the 2026-11-29 session. Oceanside tides went live that day (d8b094d).
 000a. **Watch the model on the ocean station (params v10, 2026-12-06).** The model now trains and serves on 8721120, with every hand-measured timing rule re-measured on that clock. Check the pre-open copy on mornings with a high near the sunrise open, and the scorecard for a week. Known and unfixed: a high about an hour before the open still draws "could keep it closed until ~9:30am", and on 12/6 the county opened anyway; that warning has been right about four mornings in five this off-season. Summer pre-open noise is now gated (params v11): a "possible" high only draws the warning while such highs have been holding ramps over the trailing three weeks; the gate is idle until spring because fall and winter warnings are nearly all "likely".
 000. **Watch the fall prediction review (params v8, 11/12) in prod.** Check `GET /api/v2/admin/prediction/scorecard` across the next week or two and the pre-open copy on high-tide mornings. The open question is November: highs the model calls "possible" have held 55/57 ramp-mornings since 11/9, maybe because the beach is narrower after the storms. If December keeps doing that, revisit the recency-window threshold (tried 11/12, neutral overall). Re-run the assessment with `scripts/predict-assess.py` (CLAUDE.md, Prediction → fall review).
