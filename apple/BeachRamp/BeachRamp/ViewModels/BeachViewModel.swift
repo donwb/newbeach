@@ -97,8 +97,9 @@ final class BeachViewModel {
     func verdict(now: Date = Date()) -> Verdict {
         let stale = (dataAge(now: now) ?? 0) > VerdictBuilder.staleThreshold
         if !stale, !cityRamps.isEmpty, let cv = currentCityVerdict {
+            let aside = outlook?.boardAside(for: cv, ramps: cityRamps, now: now)
             return Verdict(category: verdictCategory(forState: cv.state),
-                           headline: cv.headline, subline: cv.detail)
+                           headline: cv.headline, subline: cv.detail + (aside.map { "\n" + $0 } ?? ""))
         }
         if !stale, !cityRamps.isEmpty, let overnight = overnightOutlook {
             return Verdict(category: .limited,

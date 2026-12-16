@@ -222,14 +222,19 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   day never created a false *closure* — the quarantine removes false *open* evidence.
   Manual backstop: `prediction_excluded_days` settings key (JSON array of ET dates,
   county-wide) via `POST /api/v2/admin/settings` — for clerical days the heuristic misses.
-- **The voice layer (`predict/voice.go`, 2026-08-21) rotates only the quiet lines** — the
-  surf read and an all-open city verdict — through small pools of local-lingo phrases
-  (the Inlet, the break, the lineup, groms, Beachway, NSB's sharks). The pick is seeded by
-  ET date + daypart (morning <11 / midday <16 / evening), so every device shows the same
-  phrase and it changes at most three times a day — never between 10-min refreshes (the
-  tvOS verdict bar flashes on headline change, and that flash must mean news). Closure
-  copy never rotates. `TestVoicePoolsFitTheirSlots` pins length budgets (surf ≤52 chars
-  with "overhead" filled in, verdict ≤28) — add phrases freely, keep them inside.
+- **Salty is the site voice** (2026-12-15). The surf read in
+  `predict/voice.go` and optional city `aside` in `predict/salty.go` use five lines
+  per condition. The Eastern date and daypart (morning before 11, midday before
+  4, then evening) rotate them consistently across devices, including weekly
+  Saturday visits. Keep the voice dry and local. Save Flagler Ave for NSB.
+  There is no personality setting. The weekend headline rotates only for two
+  great days. Web-only tide, water and wind asides live in `web/js/views/stat.js`.
+  The existing all-open headline and quiet detail still rotate independently.
+  Closure facts, times, confidence, stale warnings and NWS risk stay literal.
+  The aside is separate from verdict text so clients can omit it when space
+  is tight or a status has changed. No extra network or database reads.
+  `TestVoicePoolsFitTheirSlots` and `TestSaltyRotation` check the surf (52),
+  headline (28) and aside (40) character budgets.
 - **This line always looks forward** — it predicts the next thing that will happen and is
   never a place to report what already did (the since line does that). Every hour of the
   clock has an answer: overnight and pre-open → "opens around 8am"; tide risk live → the

@@ -113,7 +113,7 @@ export function createDetailView(store) {
 
     const sub = (keys, fn) => unsubs.push(store.subscribe(keys, fn));
     sub(['now'], updateClock);
-    sub(['ramps', 'tide', 'now', 'stale'], updateAll);
+    sub(['ramps', 'tide', 'outlook', 'now', 'stale'], updateAll);
     sub(['config', 'cameras', 'selectedCameraId'], updateCam);
 
     updateClock(store.state);

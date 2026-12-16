@@ -4,11 +4,58 @@
  * expanded, at real URLs.
  */
 
-import { escapeHTML, titleCase, clock, easternMidnight } from '../format.js';
+import { escapeHTML, titleCase, clock, easternMidnight, easternParts } from '../format.js';
 import { nextExtreme, tideIsRising } from '../verdict.js';
 import { curvePoints, renderTideChartSVG } from '../tide.js';
 
 const TITLES = { tide: 'Tide', water: 'Water · Air', wind: 'Wind' };
+
+// These pages are web-only. Keep the local commentary separate from
+// measurements and use the board's Eastern morning/midday/evening cadence.
+const lines = {
+  Rising: [
+    "The Atlantic's scooting its chair up.",
+    "Funny how the ocean always gets the front row.",
+    "That dry spot was nice while it lasted.",
+    "The tide has its eye on your cooler.",
+    "The moon's redoing the seating chart.",
+  ],
+  Dropping: [
+    "The Atlantic's backing out. Give it a minute.",
+    "The Atlantic's returning some sand.",
+    "More beach by the minute. Same amount of shade.",
+    "Here come the shell collectors.",
+    "The moon's finally giving some sand back.",
+  ],
+  water: [
+    "Still waiting on the official big-toe reading.",
+    "We also accept “fine once you're in.”",
+    "Your cousin from Buffalo says it's warm.",
+    "The first ankle's the hardest.",
+    "The wetsuit aisle would like a word.",
+  ],
+  wind: [
+    "The flag at the lifeguard stand had it first.",
+    "The official forecast for your hair.",
+    "The Inlet crowd checked this before coffee.",
+    "Your beach umbrella reads this page too.",
+    "The seagulls knew before we did.",
+  ],
+};
+
+export function statAside(kind, s) {
+  if (s.stale || /thunder|lightning|hurricane|tropical storm/i.test(s.weather?.current?.description || '')) return '';
+  if (kind === 'water' && /moderate|high/i.test(s.outlook?.surf_report?.rip_risk || '')) return '';
+  const key = kind === 'tide' ? s.tide?.tide_direction : kind;
+  const pool = lines[key];
+  if (!Array.isArray(pool)) return '';
+  if (kind === 'water' && !(s.tide?.water_temp_avg > 0)) return '';
+  if (kind === 'wind' && !s.weather?.current?.wind_speed) return '';
+  const { year, month, day, hour } = easternParts(s.now);
+  const days = Date.UTC(year, month - 1, day) / 86_400_000;
+  const part = hour < 11 ? 0 : hour < 16 ? 1 : 2;
+  return pool[(days * 3 + part) % pool.length];
+}
 
 export function createStatView(store) {
   let root = null;
@@ -32,13 +79,14 @@ export function createStatView(store) {
       <section class="stat-screen">
         <div class="hero-kicker kicker">${escapeHTML(titleCase(store.state.selectedCity))}</div>
         <h1>${TITLES[kind]}</h1>
+        <p id="stat-aside" class="verdict-aside" hidden></p>
         <div class="stat-body" id="stat-body"></div>
       </section>
     `;
 
     const sub = (keys, fn) => unsubs.push(store.subscribe(keys, fn));
     sub(['now'], (s) => { $('#stat-clock').textContent = clock(s.now); });
-    sub(['tide', 'weather', 'now'], update);
+    sub(['tide', 'weather', 'outlook', 'now', 'stale'], update);
     $('#stat-clock').textContent = clock(store.state.now);
     update(store.state);
   }
@@ -56,6 +104,9 @@ export function createStatView(store) {
   `;
 
   function update(s) {
+    const aside = $('#stat-aside');
+    aside.textContent = statAside(kind, s);
+    aside.hidden = !aside.textContent;
     const body = $('#stat-body');
     if (kind === 'tide') {
       body.innerHTML = renderTide(s);

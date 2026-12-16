@@ -127,7 +127,10 @@ func surfPhrase(now time.Time, quality, heightLabel string) string {
 	if heightLabel == "" && (quality == SurfChoppy || quality == SurfCleanSmall) {
 		key += ":nolabel"
 	}
-	return fillHeight(pickVariant(now, "surf", surfPools[key]), heightLabel)
+	if quality == SurfCleanSmall && (heightLabel == "knee-high" || heightLabel == "waist-high") {
+		key += ":" + heightLabel
+	}
+	return fillHeight(saltyLine(now, key, surfPools[key]), heightLabel)
 }
 
 // BuildSurfReport composes the surf line. Pure; every input degrades: a nil

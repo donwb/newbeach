@@ -423,6 +423,14 @@ html[data-stale='true'] .freshness .dot {
   color: var(--ink2);
 }
 
+.verdict-aside {
+  margin: 6px 0 0;
+  font-size: clamp(15px, 1.35vw, 19px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
 .verdict-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1477,6 +1485,9 @@ html[data-ground='night'] .ask-send {
   border-bottom: 2px solid var(--rule);
   padding-bottom: 18px;
   margin-bottom: 24px;
+}
+.stat-screen .verdict-aside {
+  margin: -8px 0 20px;
 }
 .stat-screen .stat-body {
   max-width: 900px;

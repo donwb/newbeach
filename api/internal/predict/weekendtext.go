@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/donwb/beach/api/internal/models"
 )
@@ -29,7 +30,7 @@ func verdictAdjective(v string) string {
 }
 
 // weekendHeadline frames the response around the weekend days in view.
-func weekendHeadline(days []WeekendDay) string {
+func weekendHeadline(now time.Time, days []WeekendDay) string {
 	var sat, sun *WeekendDay
 	for i := range days {
 		switch {
@@ -44,6 +45,8 @@ func weekendHeadline(days []WeekendDay) string {
 	case sat != nil && sun != nil:
 		sr, ur := verdictRank(sat.Verdict), verdictRank(sun.Verdict)
 		switch {
+		case sat.Verdict == VerdictGreat && sun.Verdict == VerdictGreat:
+			return saltyLine(now, "weekend", greatWeekendLines)
 		case sr >= 2 && ur >= 2:
 			return "Both weekend days look " + verdictAdjective(betterOf(sat.Verdict, sun.Verdict))
 		case sr > ur:

@@ -72,12 +72,17 @@ func (s *Service) DisablePersistence() {
 // each ramp's PriorDay. Best-effort: the outlook must never fail because
 // the history read did, so any error logs and returns nil (memoryless).
 func loadPriorDay(ctx context.Context, pool *pgxpool.Pool, now time.Time, preds []models.TidePrediction, params Params, label string) map[string]PriorDay {
+	prior, _ := loadPriorWithHistory(ctx, pool, now, preds, params, label)
+	return prior
+}
+
+func loadPriorWithHistory(ctx context.Context, pool *pgxpool.Pool, now time.Time, preds []models.TidePrediction, params Params, label string) (map[string]PriorDay, map[string][]models.StatusEvent) {
 	et := now.In(eastern)
 	since := time.Date(et.Year(), et.Month(), et.Day(), 0, 0, 0, 0, eastern).AddDate(0, 0, -1)
 	events, err := database.GetAllRampStatusEventsSince(ctx, pool, since)
 	if err != nil {
 		slog.Warn(label+": reading yesterday's history, serving memoryless", "err", err)
-		return nil
+		return nil, nil
 	}
 	var excludedDays map[string]bool
 	if raw, err := database.GetSetting(ctx, pool, ExcludedDaysKey); err != nil {
@@ -85,7 +90,7 @@ func loadPriorDay(ctx context.Context, pool *pgxpool.Pool, now time.Time, preds 
 	} else {
 		excludedDays = ParseExcludedDays(raw)
 	}
-	return priorDayFacts(now, events, preds, params.hardOpen(), excludedDays)
+	return priorDayFacts(now, events, preds, params.hardOpen(), excludedDays), events
 }
 
 // EnableWaterLevel turns on the water-level anomaly, read from the given
@@ -205,16 +210,17 @@ func (s *Service) build(ctx context.Context) (*Outlook, error) {
 	// Yesterday is labeled on the water that arrived, the same effective
 	// heights the params were trained on.
 	var prior map[string]PriorDay
+	var events map[string][]models.StatusEvent
 	if !s.noPersistence {
 		water, _ := params.withSurge(preds, levels, now)
-		prior = loadPriorDay(ctx, s.pool, now, water, params, "outlook")
+		prior, events = loadPriorWithHistory(ctx, s.pool, now, water, params, "outlook")
 	}
 
 	out := BuildOutlook(now, ramps, params, preds, modelWave, levels, prior)
 
 	// The surf line rides on top — best-effort, never fails the outlook.
+	var cond *weather.Conditions
 	if s.surfStation != "" {
-		var cond *weather.Conditions
 		var srf *weather.SurfZone
 		if s.weather != nil {
 			if cond, err = s.weather.GetCurrentConditions(ctx); err != nil {
@@ -229,5 +235,6 @@ func (s *Service) build(ctx context.Context) (*Outlook, error) {
 		out.SurfReport = BuildSurfReport(now, wave, cond, srf)
 	}
 
+	addBoardAsides(&out, ramps, events, cond)
 	return &out, nil
 }

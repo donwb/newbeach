@@ -38,6 +38,15 @@ public struct Outlook: Codable, Sendable {
         self.cities = cities
     }
 
+    /// A cached joke can outlive the status it describes. Only show it
+    /// alongside the live verdict, until a ramp changes or the outlook expires.
+    public func boardAside(for verdict: CityVerdict, ramps: [Ramp], now: Date = Date()) -> String? {
+        guard now.timeIntervalSince(generatedAt) <= 12 * 60,
+              ramps.count == verdict.rampCount,
+              ramps.allSatisfy({ ($0.statusSince ?? .distantPast) <= generatedAt }) else { return nil }
+        return verdict.aside
+    }
+
     /// The outlook for a ramp, keyed by county access id.
     public func ramp(for accessID: String) -> RampOutlook? {
         ramps.first { $0.accessID == accessID }
@@ -89,16 +98,19 @@ public struct CityVerdict: Codable, Sendable, Equatable {
     public let state: String
     public let headline: String
     public let detail: String
+    public let aside: String?
     public let openCount: Int
     public let rampCount: Int
 
     public init(city: String, displayName: String, state: String,
-                headline: String, detail: String, openCount: Int, rampCount: Int) {
+                headline: String, detail: String, openCount: Int, rampCount: Int,
+                aside: String? = nil) {
         self.city = city
         self.displayName = displayName
         self.state = state
         self.headline = headline
         self.detail = detail
+        self.aside = aside
         self.openCount = openCount
         self.rampCount = rampCount
     }
@@ -109,6 +121,7 @@ public struct CityVerdict: Codable, Sendable, Equatable {
         case state
         case headline
         case detail
+        case aside
         case openCount = "open_count"
         case rampCount = "ramp_count"
     }

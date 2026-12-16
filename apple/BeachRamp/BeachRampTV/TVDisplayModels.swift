@@ -53,6 +53,7 @@ struct TVVerdictModel: Equatable {
     let headline: String
     let detail: String
     let barColor: Color
+    var aside: String?
 }
 
 /// One ramp row in the ledger: Ramp / Now / Next.

@@ -288,3 +288,11 @@ export function buildVerdict({ ramps, tide = null, sunset = null, now = new Date
   if (limited.length) return limitedVerdict(limited, open, tide, now);
   return allOpenVerdict(ramps.length, tide, sunset, now);
 }
+
+// The outlook is cached for ten minutes, ramps refresh every minute.
+export function boardAside(verdict, ramps, generatedAt, now = Date.now()) {
+  const generated = Date.parse(generatedAt);
+  if (!verdict.aside || !Number.isFinite(generated) || now - generated > 12 * 60_000) return '';
+  if (ramps.length !== verdict.ramp_count || ramps.some(r => Date.parse(r.status_since) > generated)) return '';
+  return verdict.aside;
+}

@@ -6,7 +6,7 @@
  */
 
 import { escapeHTML, prettyRampName, titleCase, sinceString, clock, categoryFromStatus } from '../format.js';
-import { buildVerdict, statusPhrase, nextExtreme, tideIsRising } from '../verdict.js';
+import { boardAside, buildVerdict, statusPhrase, nextExtreme, tideIsRising } from '../verdict.js';
 import { sortRampsForCity } from '../order.js';
 import { curvePoints, renderTideChartSVG } from '../tide.js';
 import { easternMidnight } from '../format.js';
@@ -70,6 +70,7 @@ export function createBoardView(store) {
           <div class="verdict-text">
             <h1 id="verdict-headline">&nbsp;</h1>
             <p class="verdict-sub" id="verdict-subline"></p>
+            <p class="verdict-aside" id="verdict-aside" hidden></p>
           </div>
         </div>
         <div class="verdict-stats">
@@ -456,10 +457,12 @@ export function createBoardView(store) {
   function updateVerdict(s) {
     const ramps = cityRamps(s);
     let verdict = null;
+    let aside = '';
     if (!s.stale && ramps.length) {
       const cv = (s.outlook?.cities || []).find((c) => (c.city || '').toUpperCase() === s.selectedCity);
       const overnight = overnightOutlook(s);
       if (cv) {
+        aside = boardAside(cv, ramps, s.outlook.generated_at);
         verdict = { category: serverVerdictCategory(cv.state, ramps), headline: cv.headline, subline: cv.detail };
       } else if (overnight) {
         verdict = { category: 'limited', headline: 'Driving is done for today', subline: overnight.detail || overnight.headline };
@@ -476,6 +479,8 @@ export function createBoardView(store) {
     section.dataset.category = verdict.category;
     $('#verdict-headline').textContent = verdict.headline;
     $('#verdict-subline').textContent = verdict.subline;
+    $('#verdict-aside').textContent = aside;
+    $('#verdict-aside').hidden = !aside;
   }
 
   function updateStats(s) {

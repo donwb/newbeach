@@ -222,7 +222,7 @@ func BuildWeekendOutlook(now time.Time, ramps []models.RampStatusWithSince, para
 		out.Days = append(out.Days, day)
 	}
 
-	out.Headline = weekendHeadline(out.Days)
+	out.Headline = weekendHeadline(now, out.Days)
 	return out
 }
 

@@ -73,11 +73,19 @@ struct LedgerView: View {
                         .foregroundStyle(TVInk.type)
                         .accessibilityIdentifier("verdictHeadline")
                     if !verdict.detail.isEmpty {
-                        Text(verdict.detail)
-                            .tv(28)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(TVInk.typeMuted)
+                        // Keep the chart and the factual detail ahead of the aside.
+                        ViewThatFits(in: .horizontal) {
+                            if let aside = verdict.aside {
+                                Text("\(verdict.detail)  ·  \(aside)")
+                                    .tv(28)
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
+                            Text(verdict.detail)
+                                .tv(28)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(TVInk.typeMuted)
                     }
                 }
             }

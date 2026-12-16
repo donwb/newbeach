@@ -342,7 +342,8 @@ struct ContentView: View {
             return TVVerdictModel(
                 headline: cv.headline,
                 detail: cv.detail,
-                barColor: barColor(for: cv.state)
+                barColor: barColor(for: cv.state),
+                aside: viewModel.outlook?.boardAside(for: cv, ramps: viewModel.displayedRamps)
             )
         }
         if !viewModel.isStale, let overnight = viewModel.overnightOutlook {

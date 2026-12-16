@@ -9,6 +9,21 @@ struct OutlookDecodingTests {
         return try decoder.decode(Outlook.self, from: Data(json.utf8))
     }
 
+    @Test func boardAsideExpiresAndTracksRampChanges() throws {
+        let outlook = try decode(payload)
+        let json = #"{"city":"NEW SMYRNA BEACH","display_name":"New Smyrna Beach","state":"all_open","headline":"Open","detail":"Until 7pm","open_count":1,"ramp_count":1,"aside":"I-4 just woke up."}"#
+        let cv = try JSONDecoder().decode(CityVerdict.self, from: Data(json.utf8))
+        let now = outlook.generatedAt.addingTimeInterval(60)
+        func row(_ since: Date) -> Ramp {
+            Ramp(id: 1, rampName: "FLAGLER AV", accessStatus: "OPEN", statusCategory: "open",
+                 objectID: 1, city: cv.city, accessID: "1", location: "", lastUpdated: now, statusSince: since)
+        }
+        let rows = [row(outlook.generatedAt.addingTimeInterval(-60))]
+        #expect(outlook.boardAside(for: cv, ramps: rows, now: now) == "I-4 just woke up.")
+        #expect(outlook.boardAside(for: cv, ramps: [row(now)], now: now) == nil)
+        #expect(outlook.boardAside(for: cv, ramps: rows, now: now.addingTimeInterval(800)) == nil)
+    }
+
     /// A realistic turtle-season payload: one likely, one quiet, one closed.
     private let payload = """
     {

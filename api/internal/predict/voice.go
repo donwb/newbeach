@@ -60,65 +60,94 @@ func fillHeight(s, heightLabel string) string {
 	return strings.ReplaceAll(s, "{H}", capFirst(heightLabel))
 }
 
-// Surf pools. Local vocabulary on purpose — the Inlet (where the real surfers
-// go), the break, the lineup, groms, Beachway (the ramp surfers take), NSB's
-// sharks. Index 0 of each pool is the original line. Height-labelled pools
-// use {h}/{H}; the unlabelled pools cover reads below knee-high.
+// Salty uses five-line pools. Step through them by Eastern calendar day
+// and daypart so even someone checking every Saturday morning gets all
+// five before a repeat. Use UTC for calendar arithmetic across DST.
+func saltyLine(now time.Time, key string, pool []string) string {
+	if len(pool) == 0 {
+		return ""
+	}
+	y, m, d := now.In(eastern).Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400
+	part := map[string]int64{daypartMorning: 0, daypartMidday: 1, daypartEvening: 2}[daypartOf(now)]
+	h := fnv.New32a()
+	h.Write([]byte(key))
+	offset := int64(h.Sum32())
+	return pool[(day*3+part+offset)%int64(len(pool))]
+}
+
+// Use height-specific jokes only when the read supports them. A choppy
+// knee-high day still gets the chop line, never the clean knee-high one.
 var surfPools = map[string][]string{
 	SurfFlat: {
-		"Pretty much flat out there",
-		"Lake Atlantic at the Inlet today",
-		"Flat — only groms in the lineup",
-		"Nothing breaking, not even at the Inlet",
-		"Flat as glass — more sharks than sets",
-		"Not a ripple at the break",
+		"Flat. Hope you kept the shortboard receipt.",
+		"Lake Atlantic at the Inlet today.",
+		"Flat as glass. More sharks than sets.",
+		"Flat. Bigger waves in the Publix parking lot.",
+		"Flat. Even the groms slept in.",
 	},
 	SurfBlown: {
-		"Blown out — choppy and messy",
-		"Blown out — the Inlet's a washing machine",
-		"Victory at sea — onshore wrecked it",
-		"Onshore mess · lineup's empty for a reason",
-		"Blown to bits — nobody's at the break",
+		"Blown out. Great day to organize the garage.",
+		"Blown out. The Inlet's a washing machine.",
+		"Blown out. Might as well fix that ding.",
+		"Blown out. Finally, a use for that kite.",
+		"Blown out. Your boss gets you back today.",
 	},
 	SurfChoppy: {
-		"Rideable but choppy — {h} wind slop",
-		"{H} wind slop — the groms will still go",
-		"Bumpy {h} stuff at the break",
-		"{H} and lumpy — the Inlet might hold it",
-		"Choppy {h} · not worth the Beachway line",
+		"{H} chop. Technically, those are waves.",
+		"{H} slop. The groms will still go.",
+		"{H} chop. Breakfast at the Beacon?",
+		"{H} chop. A solid two out of ten.",
+		"{H} chop. Not worth the Beachway line.",
 	},
 	SurfChoppy + ":nolabel": {
-		"Rideable but choppy",
-		"Small and wind-chopped",
-		"Lumpy little bumps at the break",
-		"Choppy scraps — groms only",
+		"Choppy. Technically, those are waves.",
+		"Chop. The Atlantic's on spin cycle.",
+		"All chop, no rhythm.",
+		"Choppy. Somebody wake me when it cleans up.",
+		"Choppy. Even the pelicans look annoyed.",
+	},
+	SurfCleanSmall + ":knee-high": {
+		"{H}. Bring the log. Leave the ego.",
+		"{H}. Today we measure from the front.",
+		"{H}. Great if you're three feet tall.",
+		"{H}. That's why we sell nine-footers.",
+		"{H}. The groms are calling it overhead.",
+	},
+	SurfCleanSmall + ":waist-high": {
+		"{H}. Fun if you know what you're doing.",
+		"{H}. Two turns if you're quick.",
+		"{H}. Quit shopping for a new board.",
+		"{H}. Enough to make you late for work.",
+		"{H}. Your fish finally has plans.",
 	},
 	SurfCleanSmall: {
-		"Fun {h} peelers out there",
-		"Glassy {h} runners at the Inlet",
-		"{H} and clean — grom heaven",
-		"Small clean {h} at the break",
-		"Mellow {h} peelers — easy lineup",
+		"{H}. Depends how picky you are.",
+		"{H}. Worth a look over the dunes.",
+		"{H}. Better than folding T-shirts.",
+		"{H}. I've paddled out for worse.",
+		"{H}. Let's see what you brought.",
 	},
 	SurfCleanSmall + ":nolabel": {
-		"Small and clean",
-		"Tiny but glassy",
-		"Ankle-slappers, but clean",
-		"Glassy and small at the break",
+		"Small and clean. Longboard department's open.",
+		"Tiny and tidy. Bring some foam.",
+		"Little peelers. Big opinions in the lot.",
+		"Small and clean. Wax the log.",
+		"Ankle slappers. Mind the ankles.",
 	},
 	SurfGood: {
-		"Clean {h} — worth a paddle",
-		"Clean {h} at the Inlet — lineup's filling in",
-		"{H} and clean — take Beachway and go",
-		"{H} lines at the break — worth the drive",
-		"Proper {h} NSB surf — get in the lineup",
+		"{H} and clean. You still here?",
+		"Clean {h}. Fine, I'll cover your shift.",
+		"{H} and clean at the Inlet. Call in sick.",
+		"Clean {h}. That's a pretty good excuse.",
+		"{H} and clean. Even I'd paddle out.",
 	},
 	SurfFiring: {
-		"About as good as it gets here — {h} and clean",
-		"NSB is firing — {h} and clean",
-		"{H} and clean at the Inlet — call in sick",
-		"Firing — {h}, clean, and the lineup knows it",
-		"{H} and pumping at the break — go now",
+		"{H} and firing. Suddenly everybody surfs.",
+		"Clean {h}. Half of Orlando called in sick.",
+		"{H} and firing. Shop opens whenever.",
+		"Clean {h}. The Inlet's got a guest list.",
+		"{H} and firing. Yes, I locked the shop.",
 	},
 }
 

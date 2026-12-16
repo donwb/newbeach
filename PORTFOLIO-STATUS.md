@@ -22,6 +22,7 @@ dispatches:
 ---
 
 ## Top open items
+- **Salty is the site voice. Apple builds pending release.** The surf line and optional city commentary rotate by Eastern date and daypart. The web, iOS, iPadOS and tvOS boards support the new commentary.
 00000. **Ramp freshness follow-up.** The county feed had recovered by the December 15 evening check. The web and Apple boards now check the age of the oldest ramp observation and the last clean poll. The TRMNL templates need updating in the plugin settings after the API deploy. The Apple changes will ship with the next release.
 0000. **Reply to the New Smyrna user who caught the tide station.** A draft is in the 2026-11-29 session. Oceanside tides went live that day (d8b094d).
 000a. **Watch the model on the ocean station (params v10, 2026-12-06).** The model now trains and serves on 8721120, with every hand-measured timing rule re-measured on that clock. Check the pre-open copy on mornings with a high near the sunrise open, and the scorecard for a week. Known and unfixed: a high about an hour before the open still draws "could keep it closed until ~9:30am", and on 12/6 the county opened anyway; that warning has been right about four mornings in five this off-season. Summer pre-open noise is now gated (params v11): a "possible" high only draws the warning while such highs have been holding ramps over the trailing three weeks; the gate is idle until spring because fall and winter warnings are nearly all "likely".

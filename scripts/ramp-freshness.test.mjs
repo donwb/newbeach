@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rampSnapshot } from '../web/js/api.js';
-import { buildVerdict, STALE_THRESHOLD_MS } from '../web/js/verdict.js';
+import { boardAside, buildVerdict, STALE_THRESHOLD_MS } from '../web/js/verdict.js';
 
 const now = Date.parse('2026-12-15T14:00:00Z');
 const ago = seconds => new Date(now - seconds * 1000).toISOString();
@@ -33,4 +33,13 @@ test('failed fetches cannot advance a cached board and a clean refresh recovers'
   }
   const recovered = rampSnapshot([row(12)], health(ago(5)), now);
   assert.ok(now - recovered.verifiedAt < STALE_THRESHOLD_MS);
+});
+
+test('a cached aside disappears on a status change or an expired outlook', () => {
+  const cv = { aside: "I-4 just woke up.", ramp_count: 1 };
+  assert.equal(boardAside(cv, [{ status_since: ago(300) }], ago(60), now), cv.aside);
+  assert.equal(boardAside(cv, [{ status_since: ago(20) }], ago(60), now), '');
+  assert.equal(boardAside(cv, [{}], ago(800), now), '');
+  assert.equal(boardAside(cv, [], ago(60), now), '');
+  assert.equal(boardAside({ ramp_count: 1 }, [{}], ago(60), now), '');
 });

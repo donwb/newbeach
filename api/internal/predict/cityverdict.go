@@ -31,6 +31,7 @@ type CityVerdict struct {
 	State       string `json:"state"`
 	Headline    string `json:"headline"`
 	Detail      string `json:"detail"`
+	Aside       string `json:"aside,omitempty"`
 	OpenCount   int    `json:"open_count"`
 	RampCount   int    `json:"ramp_count"`
 }

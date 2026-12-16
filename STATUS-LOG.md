@@ -3,6 +3,7 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-15
+- Salty is the site voice, with no personality selector. Five variants each across 29 groups including the weekend and web-only tide, water and wind views. The server supplies a separate optional city aside, leaving prediction and warning text intact. Go checks, 105 shared Swift tests, seven web tests and unsigned Apple builds passed. Web and API deploy via main. Apple release pending.
 - The public health endpoint reported a clean county poll at 5:59pm ET with all 27 ramp rows updated in that minute. The exact recovery time is unknown. Reproduced a false “Live data” indication with a failed poll 30 seconds ago and the last clean poll six minutes ago. The web, iOS and tvOS fix checks both the last clean poll and the oldest observation. Watch, widgets and TRMNL also use observation times. Swift and web regression tests, unsigned Apple builds, Go tests, vet and staticcheck passed. TestFlight and TRMNL plugin updates are separate from the web deployment.
 
 ## 2026-12-14
