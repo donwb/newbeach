@@ -3,10 +3,13 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-16
+- [Production run 49722096835](https://github.com/donwb/newbeach/actions/runs/49722096835) passed CI, deploy and smoke tests. Verified service worker v39, the last-clean-poll check and a live Salty surf line. Neither TRMNL plugin has been updated.
+- The 2026-12-08 viewer-log milestone passed. The on-demand camera decision still needs the per-camera counts. The Ormond-by-the-Sea outage listed in November was resolved on 2026-12-11. Earlier device checklists and backlog detail remain in `git show eaf298b:PORTFOLIO-STATUS.md`.
 - Uploaded Volusia Beach Info 1.4.1 (51) for iOS and tvOS to App Store Connect after the web deployment of 01bd08d and f8504e4. Verified the Watch app and both widget extensions in the iOS archive. Both exports succeeded. Apple processing and tester availability were not verified. No App Store submission.
 - The background session reported a locked keychain and could not prompt for signing. Running `DEVELOPER_DIR="/Applications/Xcode copy.app/Contents/Developer" make flight ARGS="--no-bump --yes"` in the logged-in Mac's Terminal succeeded. The first attempt had already advanced the build to 51.
 
 ## 2026-12-15
+- Don ranked missed closures worst, with false alarms a close second. No scoring weights changed. The May 1 through December 5 replay caught 769 of 913 held ramp mornings across 1,037 warnings. It cannot grade production after the station switch.
 - Salty is the site voice, with no personality selector. Five variants each across 29 groups including the weekend and web-only tide, water and wind views. The server supplies a separate optional city aside, leaving prediction and warning text intact. Go checks, 105 shared Swift tests, seven web tests and unsigned Apple builds passed. Web and API deploy via main. Apple release pending.
 - The public health endpoint reported a clean county poll at 5:59pm ET with all 27 ramp rows updated in that minute. The exact recovery time is unknown. Reproduced a false “Live data” indication with a failed poll 30 seconds ago and the last clean poll six minutes ago. The web, iOS and tvOS fix checks both the last clean poll and the oldest observation. Watch, widgets and TRMNL also use observation times. Swift and web regression tests, unsigned Apple builds, Go tests, vet and staticcheck passed. TestFlight and TRMNL plugin updates are separate from the web deployment.
 
