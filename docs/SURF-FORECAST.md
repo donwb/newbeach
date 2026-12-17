@@ -40,6 +40,16 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-co
 
 To pause for this login, run `launchctl bootout "$job"`. The bootstrap command restores the job. For code updates, unload the job, preserve the entire data directory and replace the installed scripts and template together before loading it again. Keep the original model with its version. Changes to the estimator require a separate version and archive.
 
+## Visual check for an individual beach clip
+
+Run `python3 -B scripts/surf/visual.py "$movie"` with the local movie path in `movie`, FFmpeg on PATH and NumPy installed. This manual experiment reads video only. It accesses no report, labels, audio or forecast and writes only aggregate counts to standard output. Keep the movie and any review frames private. No scheduled job reads clips.
+
+The first version samples the first 30 seconds at five frames per second. In each frame it looks for a nearly straight horizon across at least 10 of 12 vertical strips, then samples a fixed band about 1–10% of image height below the detected edge. Inspect the framing before interpreting results. The method assumes daylight, bright sky over darker water, a visible horizon near the middle and breaking waves within the sampled region.
+
+For each of four grayscale thresholds, count frames where at least six strips each show two or more separate bright bands. A row qualifies when over 40% of that strip exceeds the threshold. Short gaps merge and isolated specks drop out. Compare the counts against the number of tracked frames. Missing horizon coverage is unknown. Repeated frames sample the same foam. Brightness, glare, tilt, zoom and distance to shore affect the counts.
+
+Use this as a check for persistent visible whitewater after visual review. It cannot measure height, period, chop, wave count or rideability. Compare against independently reviewed clips with different conditions and similar framing before considering any use in model scoring.
+
 ## Flagler Avenue session preview
 
 Run the window experiment from the repository root with Python 3.11+ and the standard library.
