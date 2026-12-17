@@ -5,7 +5,7 @@ repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
 last_verified: 2026-12-17
-summary: Apple TV camera redesign uploaded as tvOS 1.4.1 (52). iOS testing stays on 1.4.1 (51). App Store remains on 1.4.
+summary: Field Reports pilot staged locally for review. TestFlight remains tvOS 1.4.1 (52) and iOS 1.4.1 (51). App Store remains on 1.4.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17

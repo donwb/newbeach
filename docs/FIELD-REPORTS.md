@@ -106,6 +106,21 @@ work changes hands. Keep portfolio release status in the existing repo files.
   simulator with a separate String-parameter report action. Xcode generated
   both new shortcut phrases and retained Ask. This checked compilation and
   metadata only. The temporary action did not save anything.
-- **Next** — implement the actual report intent and durable local save,
-  then exercise one end-to-end voice report against a local backend.
-- **Open hardware check** — Siri invocation, lock state and dictation outdoors.
+- **Local pilot** — branch `feature/field-reports` has the phone journal,
+  App Intent, video recorder, private API, migration 016 and separate
+  Studio archive receiver. See the [pilot runbook](FIELD-REPORTS-PILOT.md).
+  Don authorized local commits. Coordinate this larger backend push and
+  check in before any TestFlight upload.
+- **Verification** — the synthetic Swift-to-Go test exercised both services
+  and Postgres including a multi-part file and deletion. The unsigned Release
+  build contains the report phrases. The simulator can save a typed report,
+  reopen it after relaunch and delete it. No recording or real credentials
+  were used. The preview is independent of the production API.
+- **Pilot decisions** — use deterministic on-phone label suggestions until
+  reviewed examples justify a model. The Studio serializes archival writes.
+  Defer compute-heavy inference and training. Keep a local movie for playback
+  until explicit deletion. Use an editable location instead of collecting GPS.
+- **Next** — review with Don before coordinating the API rollout and
+  private Studio configuration. No changes to the live system have been made.
+- **Open hardware checks** — Siri, lock state, outdoor dictation, actual
+  camera and microphone capture, iOS scheduling and transfer via the tailnet.
