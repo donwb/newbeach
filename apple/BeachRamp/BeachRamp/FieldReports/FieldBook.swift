@@ -157,7 +157,7 @@ final class FieldBook {
 
 struct LogSurfObservationIntent: AppIntent {
     static let title: LocalizedStringResource = "Log a surf observation"
-    static let description = IntentDescription("Record a private observation at Flagler Avenue on your enrolled iPhone.")
+    static let description = IntentDescription("Record a private surf observation at Flagler Avenue.")
     static let openAppWhenRun = false
 
     @Parameter(title: "Observation", requestValueDialog: "What are you seeing at Flagler?")
