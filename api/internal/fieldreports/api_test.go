@@ -1,0 +1,102 @@
+package fieldreports
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	beachapi "github.com/donwb/beach/api"
+	"github.com/donwb/beach/api/internal/database"
+	"github.com/donwb/beach/api/internal/models"
+	"github.com/donwb/beach/api/internal/predict"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/labstack/echo/v4"
+	"github.com/stretchr/testify/require"
+)
+
+const testID = "7e191b73-71fe-479d-9ed8-86abc0e2705d"
+const testKey = "temporary-test-credential-123456789"
+
+func call(h http.Handler, method, path, key, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+key)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func TestPrivate(t *testing.T) {
+	e := echo.New()
+	Register(e, nil, "")
+	require.Equal(t, 404, call(e, "GET", Prefix+"/check", testKey, "").Code)
+	e = echo.New()
+	Register(e, nil, testKey)
+	for _, m := range []string{"GET", "PUT", "DELETE"} {
+		require.Equal(t, 401, call(e, m, Prefix+"/"+testID, "wrong", "").Code)
+	}
+	require.Equal(t, 400, call(e, "PUT", Prefix+"/"+testID, testKey, "{}").Code)
+	require.Equal(t, 200, call(e, "GET", Prefix+"/check", testKey, "").Code)
+}
+
+// Isolate all fixtures (including migrations) in a private schema.
+func TestHistoryAndReplay(t *testing.T) {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("needs test database")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	require.NoError(t, err)
+	defer pool.Close()
+	schema := fmt.Sprintf("field_test_%d", time.Now().UnixNano())
+	_, err = pool.Exec(ctx, "create schema "+schema)
+	require.NoError(t, err)
+	defer pool.Exec(ctx, "drop schema "+schema+" cascade")
+	config := pool.Config()
+	config.ConnConfig.RuntimeParams["search_path"] = schema
+	p, err := pgxpool.NewWithConfig(ctx, config)
+	require.NoError(t, err)
+	defer p.Close()
+	migrations, err := fs.Sub(beachapi.MigrationsFS, "migrations")
+	require.NoError(t, err)
+	require.NoError(t, database.RunMigrations(p, migrations))
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	for _, offset := range []int{-30, -3, 1} {
+		i := predict.SurfIssue{IssuedAt: at.Add(time.Duration(offset) * time.Minute), Station: "41113", Report: &predict.SurfReport{Line: fmt.Sprintf("call %d", offset)}}
+		i.Inputs.Wave = &models.WaveSample{Time: at.Add(-time.Hour), HeightFt: 2.5}
+		require.NoError(t, record(ctx, p, i))
+		_, err = p.Exec(ctx, "insert into beach_conditions (recorded_at,tide_predicted_ft) values ($1,$2)", i.IssuedAt, float64(offset))
+		require.NoError(t, err)
+	}
+	e := echo.New()
+	Register(e, p, testKey)
+	path := Prefix + "/" + testID
+	body := fmt.Sprintf(`{"revision":1,"observedAt":"%s","spot":"Flagler Avenue","source":"siri","original":"Clean","note":"Clean"}`, at.Format(time.RFC3339))
+	put := func(s string) *httptest.ResponseRecorder { return call(e, "PUT", path, testKey, s) }
+	response := put(body)
+	require.Equal(t, 200, response.Code)
+	require.Contains(t, response.Body.String(), `"call -3"`)
+	require.Contains(t, response.Body.String(), `"tideFt": -3`)
+	require.Contains(t, response.Body.String(), `"waveFt": 2.5`)
+	require.Equal(t, response.Body.String(), put(body).Body.String())
+	edit := strings.ReplaceAll(strings.Replace(body, "revision\":1", "revision\":2", 1), `"note":"Clean"`, `"note":"Choppy"`)
+	require.Equal(t, 200, put(edit).Code)
+	require.Equal(t, 409, put(body).Code)
+	read := call(e, "GET", path, testKey, "")
+	require.Contains(t, read.Body.String(), "Choppy")
+	require.Equal(t, "no-store", read.Header().Get("Cache-Control"))
+	for range 2 {
+		require.Equal(t, 204, call(e, "DELETE", path, testKey, "").Code)
+	}
+	require.Equal(t, 409, put(edit).Code)
+	require.Equal(t, 404, call(e, "GET", path, testKey, "").Code)
+	path = Prefix + "/2e191b73-71fe-479d-9ed8-86abc0e2705d"
+	old := put(strings.Replace(body, at.Format(time.RFC3339), at.Add(-24*time.Hour).Format(time.RFC3339), 1))
+	require.Equal(t, "{}", old.Body.String())
+}

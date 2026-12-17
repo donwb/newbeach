@@ -33,6 +33,8 @@ type Service struct {
 	// and killing one must not kill the other.
 	weather     *weather.Client
 	surfStation string
+	// Optional private history sink. Set once at startup. Never receives user data.
+	RecordSurf func(SurfIssue)
 
 	// noPersistence is the PREDICT_PERSISTENCE_ENABLED=false kill switch:
 	// the prior is neither loaded nor applied, and the learned params are
@@ -233,6 +235,23 @@ func (s *Service) build(ctx context.Context) (*Outlook, error) {
 			}
 		}
 		out.SurfReport = BuildSurfReport(now, wave, cond, srf)
+		if s.RecordSurf != nil {
+			issue := SurfIssue{IssuedAt: time.Now(), Station: s.surfStation, Report: out.SurfReport}
+			issue.Inputs.Tide = out.Tide
+			issue.Inputs.ForecastAt = now
+			if out.SurfReport != nil && out.SurfReport.ObservedAt != nil {
+				issue.Inputs.Wave = wave
+			}
+			if cond != nil {
+				issue.Inputs.WindAt, issue.Inputs.WindRetrieved = cond.ObservedAt, &cond.RetrievedAt
+				issue.Inputs.WindDeg, issue.Inputs.WindMph = cond.WindDirDeg, cond.WindSpeedMph
+			}
+			if srf != nil {
+				issue.Inputs.ZoneIssued = &srf.IssuedAt
+				issue.Inputs.ZoneHeight = srf.SurfHeight
+			}
+			s.RecordSurf(issue)
+		}
 	}
 
 	addBoardAsides(&out, ramps, events, cond)

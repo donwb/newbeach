@@ -25,17 +25,18 @@ const (
 // numbers behind the formatted strings — consumers that classify wind (the
 // surf report, the weekend outlook) read these instead of parsing prose.
 type Conditions struct {
-	Temperature   float64   `json:"temperature_f"`
-	WindSpeed     string    `json:"wind_speed"`
-	WindDirection string    `json:"wind_direction"`
-	WindGust      string    `json:"wind_gust,omitempty"`
-	WindDirDeg    *float64  `json:"wind_direction_deg,omitempty"`
-	WindSpeedMph  *float64  `json:"wind_speed_mph,omitempty"`
-	Description   string    `json:"description"`
-	Humidity      int       `json:"humidity"`
-	Icon          string    `json:"icon"`
-	UVIndex       *int      `json:"uv_index,omitempty"`
-	RetrievedAt   time.Time `json:"retrieved_at"`
+	ObservedAt    *time.Time `json:"-"`
+	Temperature   float64    `json:"temperature_f"`
+	WindSpeed     string     `json:"wind_speed"`
+	WindDirection string     `json:"wind_direction"`
+	WindGust      string     `json:"wind_gust,omitempty"`
+	WindDirDeg    *float64   `json:"wind_direction_deg,omitempty"`
+	WindSpeedMph  *float64   `json:"wind_speed_mph,omitempty"`
+	Description   string     `json:"description"`
+	Humidity      int        `json:"humidity"`
+	Icon          string     `json:"icon"`
+	UVIndex       *int       `json:"uv_index,omitempty"`
+	RetrievedAt   time.Time  `json:"retrieved_at"`
 }
 
 // Forecast represents a single forecast period from the NWS (e.g. "Tonight",
@@ -191,7 +192,8 @@ type nwsStationsResponse struct {
 // nwsObservationResponse is the JSON shape from GET /stations/{id}/observations/latest.
 type nwsObservationResponse struct {
 	Properties struct {
-		TextDescription string `json:"textDescription"`
+		Timestamp       *time.Time `json:"timestamp"`
+		TextDescription string     `json:"textDescription"`
 		Temperature     struct {
 			Value *float64 `json:"value"`
 		} `json:"temperature"`
@@ -298,6 +300,7 @@ func (c *Client) fetchCurrentConditions(ctx context.Context) (*Conditions, error
 	}
 
 	cond := &Conditions{
+		ObservedAt:  obs.Properties.Timestamp,
 		Description: obs.Properties.TextDescription,
 		Icon:        obs.Properties.Icon,
 		RetrievedAt: time.Now(),

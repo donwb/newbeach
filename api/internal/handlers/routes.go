@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v4"
@@ -33,6 +34,9 @@ func RegisterRoutes(e *echo.Echo, pool *pgxpool.Pool, noaaClient, modelTides *no
 
 	// Request logging.
 	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		Skipper: func(c echo.Context) bool {
+			return strings.HasPrefix(c.Request().URL.Path, "/api/v2/field-reports")
+		},
 		LogStatus:   true,
 		LogURI:      true,
 		LogError:    true,

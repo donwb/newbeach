@@ -21,6 +21,7 @@ import (
 	"github.com/donwb/beach/api/internal/chat"
 	"github.com/donwb/beach/api/internal/conditions"
 	"github.com/donwb/beach/api/internal/database"
+	"github.com/donwb/beach/api/internal/fieldreports"
 	"github.com/donwb/beach/api/internal/handlers"
 	"github.com/donwb/beach/api/internal/ingester"
 	"github.com/donwb/beach/api/internal/jev"
@@ -290,6 +291,8 @@ func main() {
 		slog.Info("widget push disabled")
 	}
 	handlers.RegisterRoutes(e, pool, displayTides, noaaClient, weatherClient, videoRefresher, ing, outlookSvc, weekendSvc, chatRunner, widgetNotifier, widgetBundleID, ndbcStation, waterLevelStations)
+	fieldKey := os.Getenv("FIELD_REPORT_KEY")
+	fieldreports.Register(e, pool, fieldKey)
 
 	// Serve static website files from the filesystem, after API routes so the
 	// CORS and logging middleware registered there wrap static responses too.
@@ -325,6 +328,9 @@ func main() {
 	// Start the data ingester in a background goroutine.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if len(fieldKey) >= 32 {
+		fieldreports.StartHistory(ctx, pool, outlookSvc)
+	}
 
 	videoRefresher.PrimeFromDB(ctx)
 
