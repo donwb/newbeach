@@ -24,6 +24,36 @@ private actor FakeFieldServer: FieldTransport {
 }
 
 final class FieldReportTests: XCTestCase {
+    func testLocalRoundTrip() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let api = env["FIELD_TEST_URL"], let studio = env["FIELD_TEST_STUDIO"],
+              let key = env["FIELD_TEST_KEY"] else { throw XCTSkip("Run TestPhoneToStudio from the Go package") }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = FieldJournal(root: root)
+        let client = FieldClient(base: try XCTUnwrap(URL(string: api)), token: key,
+                                 archiveURL: try XCTUnwrap(URL(string: studio)), archiveKey: key + "-studio")
+        try await client.check()
+        let note = FieldReport(text: "Clean lines", source: .siri)
+        try await journal.add(note)
+        let source = root.appendingPathComponent("fixture.mov")
+        try Data(repeating: 9, count: 2 * 1024 * 1024 + 257).write(to: source)
+        let video = FieldReport(text: "Knee high", source: .video)
+        try await journal.add(video, clip: source)
+        try await journal.sync(using: client)
+        let reports = try await journal.reports()
+        XCTAssertEqual(reports.count, 2)
+        XCTAssertTrue(reports.allSatisfy { !$0.pending && $0.evidence?.line == "Synthetic regional call" })
+        var edit = note
+        edit.spot = .south
+        edit.note = "Some chop now"
+        try await journal.edit(edit)
+        try await journal.sync(using: client)
+        try await journal.delete(video.id)
+        try await journal.delete(note.id)
+        try await journal.sync(using: client)
+    }
+
     func testOnlyObservedFeatures() {
         let label = FieldLabels(suggesting: "Waist-high, glassy. Nice lines. Guys catching waves.")
         XCTAssertEqual(label.size, "Waist")

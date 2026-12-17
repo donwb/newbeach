@@ -49,7 +49,7 @@ func (a *Archive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "PUT" {
 		var err error
 		data, err = io.ReadAll(http.MaxBytesReader(w, r.Body, chunkLimit))
-		if err != nil || len(data) == 0 {
+		if err != nil {
 			w.WriteHeader(400)
 			return
 		}
@@ -91,7 +91,8 @@ func (a *Archive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		digest := r.Header.Get("Upload-SHA256")
 		decoded, err3 := hex.DecodeString(digest)
 		if err1 != nil || err2 != nil || err3 != nil || len(decoded) != sha256.Size || length > movieLimit ||
-			length < offset+int64(len(data)) || offset < 0 {
+			length <= 0 || offset < 0 || offset > length || length-offset < int64(len(data)) ||
+			(len(data) == 0 && offset != length) {
 			w.WriteHeader(400)
 			return
 		}

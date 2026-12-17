@@ -75,6 +75,9 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
     }
 
     public func eraseMovie(_ id: UUID) async throws {
+        // Enrollment permits adding a host later but never unsetting one.
+        // With no host provisioned a clip cannot have left this phone.
+        if archiveURL == nil && archiveKey.isEmpty { return }
         _ = try await run(studio(id, "DELETE"))
     }
 
@@ -98,9 +101,12 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
             var status = try JSONDecoder().decode(Progress.self, from: await run(studio(id, "GET")))
             guard status.offset >= 0 && status.offset <= total else { throw Failure.invalid }
             try fh.seek(toOffset: UInt64(status.offset))
-            while status.offset < total {
+            // A receiver restart between fsync and rename leaves a full
+            // partial file. Send an empty final PUT to verify and promote it.
+            while status.offset < total || status.checksum == nil {
                 try Task.checkCancellation()
-                guard let part = try fh.read(upToCount: chunk), !part.isEmpty else { throw Failure.invalid }
+                let part = try fh.read(upToCount: chunk) ?? Data()
+                guard !part.isEmpty || status.offset == total else { throw Failure.invalid }
                 var req = try studio(id, "PUT")
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 req.setValue(String(status.offset), forHTTPHeaderField: "Upload-Offset")
@@ -108,7 +114,8 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
                 req.setValue(digest, forHTTPHeaderField: "Upload-SHA256")
                 req.httpBody = part
                 let next = try JSONDecoder().decode(Progress.self, from: await run(req))
-                guard next.offset == status.offset + part.count else { throw Failure.invalid }
+                guard next.offset == status.offset + part.count,
+                      !part.isEmpty || next.checksum != nil else { throw Failure.invalid }
                 status = next
             }
             guard status.checksum == digest else { throw Failure.invalid }

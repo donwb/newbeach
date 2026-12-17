@@ -34,6 +34,10 @@ func TestPrivateArchive(t *testing.T) {
 	a = &Archive{Root: dir, Key: testKey}
 	require.JSONEq(t, `{"offset":3}`, call(a, "GET", url, testKey, "").Body.String())
 	require.Equal(t, 200, put(3, "def"))
+	// Simulate the receiver dying after the last write but before rename.
+	base := filepath.Join(dir, testID)
+	require.NoError(t, os.Rename(base+".mov", base+".part"))
+	require.Equal(t, 200, put(6, ""))
 	require.Contains(t, call(a, "GET", url, testKey, "").Body.String(), fmt.Sprintf("%x", sha256.Sum256([]byte("abcdef"))))
 	data, err := os.ReadFile(filepath.Join(dir, testID+".mov"))
 	require.NoError(t, err)

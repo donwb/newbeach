@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +47,8 @@ func TestPrivate(t *testing.T) {
 }
 
 // Isolate all fixtures (including migrations) in a private schema.
-func TestHistoryAndReplay(t *testing.T) {
+func testDB(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		t.Skip("needs test database")
@@ -53,25 +56,31 @@ func TestHistoryAndReplay(t *testing.T) {
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, url)
 	require.NoError(t, err)
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	schema := fmt.Sprintf("field_test_%d", time.Now().UnixNano())
 	_, err = pool.Exec(ctx, "create schema "+schema)
 	require.NoError(t, err)
-	defer pool.Exec(ctx, "drop schema "+schema+" cascade")
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "drop schema "+schema+" cascade") })
 	config := pool.Config()
 	config.ConnConfig.RuntimeParams["search_path"] = schema
 	p, err := pgxpool.NewWithConfig(ctx, config)
 	require.NoError(t, err)
-	defer p.Close()
+	t.Cleanup(p.Close)
 	migrations, err := fs.Sub(beachapi.MigrationsFS, "migrations")
 	require.NoError(t, err)
 	require.NoError(t, database.RunMigrations(p, migrations))
+	return p
+}
+
+func TestHistoryAndReplay(t *testing.T) {
+	p := testDB(t)
+	ctx := context.Background()
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	for _, offset := range []int{-30, -3, 1} {
 		i := predict.SurfIssue{IssuedAt: at.Add(time.Duration(offset) * time.Minute), Station: "41113", Report: &predict.SurfReport{Line: fmt.Sprintf("call %d", offset)}}
 		i.Inputs.Wave = &models.WaveSample{Time: at.Add(-time.Hour), HeightFt: 2.5}
 		require.NoError(t, record(ctx, p, i))
-		_, err = p.Exec(ctx, "insert into beach_conditions (recorded_at,tide_predicted_ft) values ($1,$2)", i.IssuedAt, float64(offset))
+		_, err := p.Exec(ctx, "insert into beach_conditions (recorded_at,tide_predicted_ft) values ($1,$2)", i.IssuedAt, float64(offset))
 		require.NoError(t, err)
 	}
 	e := echo.New()
@@ -99,4 +108,39 @@ func TestHistoryAndReplay(t *testing.T) {
 	path = Prefix + "/2e191b73-71fe-479d-9ed8-86abc0e2705d"
 	old := put(strings.Replace(body, at.Format(time.RFC3339), at.Add(-24*time.Hour).Format(time.RFC3339), 1))
 	require.Equal(t, "{}", old.Body.String())
+}
+
+// Opt-in cross-language contract test. Both endpoints exist only for this
+// test, use disposable credentials and listen on random loopback ports.
+func TestPhoneToStudio(t *testing.T) {
+	if os.Getenv("FIELD_REPORT_E2E") != "1" {
+		t.Skip("requires Swift on macOS")
+	}
+	p := testDB(t)
+	now := time.Now()
+	i := predict.SurfIssue{IssuedAt: now.Add(-time.Minute), Station: "41113", Report: &predict.SurfReport{Line: "Synthetic regional call"}}
+	require.NoError(t, record(context.Background(), p, i))
+	e := echo.New()
+	Register(e, p, testKey)
+	server := httptest.NewServer(e)
+	defer server.Close()
+	dir := t.TempDir()
+	studio := httptest.NewServer(&Archive{Root: dir, Key: testKey + "-studio"})
+	defer studio.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "swift", "test", "--scratch-path", filepath.Join(t.TempDir(), "package"), "--filter", "FieldReportTests.testLocalRoundTrip")
+	cmd.Dir = "../../../apple/BeachRamp/BeachStatus"
+	cmd.Env = append(os.Environ(), "FIELD_TEST_URL="+server.URL+Prefix, "FIELD_TEST_STUDIO="+studio.URL+"/field-archive", "FIELD_TEST_KEY="+testKey)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("Swift integration: %s %v", output, err)
+	}
+	var deleted int
+	require.NoError(t, p.QueryRow(ctx, "select count(*) from field_reports where deleted_at is not null and observation is null").Scan(&deleted))
+	require.Equal(t, 2, deleted)
+	items, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Equal(t, ".deleted", filepath.Ext(items[0].Name()))
 }
