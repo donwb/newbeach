@@ -1,0 +1,102 @@
+import Foundation
+import XCTest
+@testable import BeachStatus
+
+private actor FakeFieldServer: FieldTransport {
+    var sent = [UUID]()
+    var deleted = [UUID]()
+    var studioUp = false
+    var onSend: (@Sendable () async throws -> Void)?
+    func interrupt(_ f: @escaping @Sendable () async throws -> Void) { onSend = f }
+    func send(_ report: FieldReport) async throws -> FieldEvidence {
+        sent.append(report.id)
+        try await onSend?()
+        return try JSONDecoder().decode(FieldEvidence.self, from: Data(#"{"line":"Test call"}"#.utf8))
+    }
+    func connect() { studioUp = true }
+    func archive(_ id: UUID, movie: URL) throws {
+        if !studioUp { throw FieldClient.Failure.offline }
+    }
+    func erase(_ id: UUID) { deleted.append(id) }
+    func eraseMovie(_ id: UUID) throws {
+        if !studioUp { throw FieldClient.Failure.offline }
+    }
+}
+
+final class FieldReportTests: XCTestCase {
+    func testOnlyObservedFeatures() {
+        let label = FieldLabels(suggesting: "Waist-high, glassy. Nice lines. Guys catching waves.")
+        XCTAssertEqual(label.size, "Waist")
+        XCTAssertEqual(label.surface, "Glassy")
+        XCTAssertEqual(label.organization, "Organized")
+        XCTAssertEqual(label.rides, "Rides seen")
+        XCTAssertNil(FieldLabels(suggesting: "Not clean").surface)
+        XCTAssertNil(FieldLabels(suggesting: "Nobody out").size)
+        XCTAssertNil(FieldClient.studioURL(host: "malicious.ts.net@other.example"))
+        XCTAssertNotNil(FieldClient.studioURL(host: "studio.test.ts.net"))
+    }
+
+    func testDurabilityAndLateAcknowledgment() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let report = FieldReport(text: "glassy", source: .siri)
+        try await FieldJournal(root: root).add(report)
+        let journal = FieldJournal(root: root)
+        let server = FakeFieldServer()
+        await server.interrupt {
+            var draft = report
+            draft.note = "Clean"
+            try await journal.edit(draft)
+        }
+        try await journal.sync(using: server)
+        let reports = try await journal.reports()
+        XCTAssertEqual(reports.first?.original, "glassy")
+        XCTAssertEqual(reports.first?.note, "Clean")
+        XCTAssertEqual(reports.first?.revision, 2)
+        XCTAssertEqual(reports.first?.synced, false)
+        await server.interrupt { try await journal.delete(report.id) }
+        try await journal.sync(using: server)
+        try await journal.sync(using: server)
+        let deleted = await server.deleted
+        let remaining = try await journal.reports()
+        XCTAssertEqual(deleted, [report.id])
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
+    func testMissingStudioDoesNotBlockText() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = FieldJournal(root: root)
+        let clip = root.appendingPathComponent("source.mov")
+        let report = FieldReport(text: "", source: .video)
+        let server = FakeFieldServer()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data([1, 2, 3]).write(to: clip)
+        try await journal.add(report, clip: clip)
+        do { try await journal.sync(using: server); XCTFail() } catch {}
+        let pending = try await journal.reports().first
+        XCTAssertEqual(pending?.synced, true)
+        XCTAssertEqual(pending?.archived, false)
+        await server.connect()
+        try await journal.sync(using: server)
+        let saved = try await journal.reports().first
+        let uploads = await server.sent
+        XCTAssertEqual(uploads, [report.id])
+        XCTAssertEqual(saved?.archived, true)
+        XCTAssertEqual(saved?.evidence?.line, "Test call")
+        try await journal.delete(report.id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.movie(report.id).path))
+        try await journal.sync(using: server)
+        let count = try await journal.pendingDeletions()
+        XCTAssertEqual(count, 0)
+    }
+
+    func testFailedWritesAndEmptyDictation() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journal = FieldJournal(root: root)
+        do { try await journal.add(FieldReport(text: " ", source: .siri)); XCTFail() } catch {}
+        try Data().write(to: root)
+        do { try await journal.add(FieldReport(text: "Clean", source: .siri)); XCTFail() } catch {}
+    }
+}
