@@ -21,7 +21,9 @@ button{min-height:40px;padding:6px 15px;border:0;color:inherit;font:inherit;font
 button[aria-pressed=true]{background:#11383f;color:#fff}
 button:focus-visible,a:focus-visible{outline:3px solid #068e92;outline-offset:3px}
 #risk{background:#fce9be;color:#69420c;padding:12px 17px;border-radius:14px;font-size:14px}
-#risk[data-risk=High]{background:#ffdbcc;color:#822e18}
+#risk[data-risk=High]{background:#ffdbcc;color:#822e18;border-left:5px solid #b23a1f}
+#warning:empty{display:none}
+#warning{width:100%}
 #risk[data-risk=Low]{background:#e0eae5;color:#103f3c}
 a{color:inherit;text-underline-offset:3px}
 .hero{border-radius:20px;padding:24px;margin:12px 0 22px;color:white;background:#0b333c}
@@ -72,7 +74,11 @@ footer{padding-bottom:24px}
 <div class="switch" id="duration" role="group" aria-label="Session length"></div>
 </div>
 <section aria-live="polite">
-<div id="risk" class="split"><strong id="hazard"></strong><a href="https://forecast.weather.gov/product.php?site=MLB&amp;issuedby=MLB&amp;product=SRF&amp;format=CI&amp;version=1&amp;glossary=0">Latest NWS surf bulletin ↗</a></div>
+<div id="risk" class="split">
+<strong id="hazard"></strong>
+<a href="https://forecast.weather.gov/product.php?site=MLB&amp;issuedby=MLB&amp;product=SRF&amp;format=CI&amp;version=1&amp;glossary=0">Latest NWS surf bulletin ↗</a>
+<p id="warning"></p>
+</div>
 <div class="hero">
 <div id="surf" class="label"></div>
 <h2 id="title"></h2>
@@ -87,7 +93,8 @@ footer{padding-bottom:24px}
 <summary>How this call works</summary>
 <p>Every half hour needs enough wave height and period, manageable wind and complete forecast data. Strong onshore wind costs more than wind along the beach. The weakest half hour gets extra weight. The second option can’t overlap the first. Small differences count as a toss-up.</p>
 <p>The wave grid describes offshore seas. The regional NWS surf estimate describes breakers. Neither can tell us how well the sandbar is working at Flagler. Tide and the separate Ponce buoy prediction are context only. These preferences still need testing against beach reports.</p>
-<p>High or missing rip outlooks, relevant alerts, missing alert data and forecast thunder can block a pick. This frozen forecast cannot track new hazards. Check current warnings, posted flags and lifeguard guidance.</p>
+<p id="filters"></p>
+<p>This snapshot cannot track new hazards. Check current warnings, posted flags and lifeguard guidance.</p>
 <p id="sources"></p>
 <p><a id="bulletin">NWS surf forecast</a> · <a href="https://api.weather.gov/gridpoints/MLB/42,92">Wind</a> · <a href="https://api.weather.gov/gridpoints/MLB/46,93">Seas</a> · <a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8721120">NOAA tide predictions</a></p>
 </details>
@@ -148,12 +155,20 @@ function render(){
   const picks=[best,alt].filter(Boolean)
   if(close)picks.sort((a,b)=>a.start-b.start)
   el("cards").replaceChildren()
-  el("risk").dataset.risk=d.rip
-  el("hazard").textContent="NWS · "+d.rip+" rip current risk"
+  const statement=d.rows.some(r=>r.rip_statement)
+  const high=d.rip==="High"
+  const known=["Low","Moderate","High"].includes(d.rip)
+  el("risk").dataset.risk=statement?"High":d.rip
+  el("hazard").textContent=known?"NWS · "+d.rip+" rip current risk":"NWS · Rip outlook unavailable"
+  el("warning").textContent=[
+    statement?"NWS Rip Current Statement in effect during part or all of the forecast.":"",
+    high?"Life-threatening rip currents are likely.":"",
+    high||statement?"Times below describe wave quality only. This hazard can persist throughout the window.":""
+  ].filter(Boolean).join(" ")
   el("surf").textContent="Regional surf · "+(d.surf||"Unavailable")
-  el("quip").hidden=!best
+  el("quip").hidden=!best||high||statement
   if(best){
-    el("title").textContent=close?"Too close to call":"Best window · "+span(best)
+    el("title").textContent=close?"Wave quality · Near tie":"Best wave quality · "+span(best)
     const rows=w=>d.rows.filter(r=>r.start>=w.start && r.end<=w.end)
     let why="No separate second window fits this session length."
     if(alt){
@@ -165,7 +180,7 @@ function render(){
         const lighter=delta(r=>r.speed)
         why=Math.abs(lighter)>.6 && lighter*delta(on)<0?
           (lighter<0?"A":"B")+" has lighter wind. "+(lighter<0?"B":"A")+" has less wind pushing in from the ocean.":
-          "The difference is too small to favor either slot. Pick the one that fits your day."
+          "The difference in forecast wave quality is too small to favor either slot."
       }else{
         why="A edges out B with "+(delta(on)<-1?"less onshore wind.":delta(r=>r.speed)<-1?
           "lighter wind.":delta(r=>r.period)>.5?"longer wave periods.":"a better mix of wind and waves across the session.")
@@ -176,9 +191,9 @@ function render(){
     el("quip").textContent=close?"Two windows. Orlando’s aiming for both.":"Orlando’s on the way. As is tradition."
   }else{
     const reasons=[...new Set(d.rows.map(r=>r.reason).filter(Boolean))]
-    el("title").textContent="No window picked"
-    el("reason").textContent=d.rip==="High"?"The NWS lists High rip current risk for this day.":
-      !["Low","Moderate"].includes(d.rip)?"The daily rip current outlook is unavailable.":
+    el("title").textContent="No qualifying window"
+    el("reason").textContent=legacy&&high?"The earlier model skipped days with High rip current risk.":
+      !known?"The daily rip current outlook is unavailable.":
       !d.sunrise||!d.sunset?"Daylight times are unavailable.":
       d.rows.length*30<minutes?"Too little daylight left for a full session.":
       "No continuous "+minutes+" minutes qualified. "+reasons.join(" · ")
@@ -194,12 +209,16 @@ function render(){
     const start=add(row,"strong",clock(r.start))
     const index=picks.findIndex(w=>r.start>=w.start && r.end<=w.end)
     if(index>=0){row.dataset.slot="AB"[index];add(start,"i",row.dataset.slot)}
-    if(r.reason && d.rip!=="High"){add(row,"span",r.reason,"blocked");continue}
+    if(r.reason && !(legacy&&high)){add(row,"span",r.reason,"blocked");continue}
     add(row,"span",r.speed==null?"—":compass(r.direction)+" "+Math.round(r.speed))
     add(row,"span",r.height==null?"—":r.height.toFixed(1)+" / "+r.period)
     add(row,"span",r.tide||"—")
   }
 }
+const legacy=data.version==="flagler-window-v1"
+el("filters").textContent=(legacy?"This original model excluded days with High rip current risk.":
+  "Rip risk is shown separately and does not change wave quality.")+
+  " Missing outlooks or alert data, other relevant alerts and forecast thunder can block a window."
 el("issued").textContent="Snapshot · "+stamp(data.issued)+" ET"+(Date.now()/1000-data.issued>3600?" · Archived":"")
 const src=data.sources
 el("sources").textContent="NWS surf issued "+stamp(src.surf)+". Wind updated "+stamp(src.land)+". Seas updated "+stamp(src.sea)+"."

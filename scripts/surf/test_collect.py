@@ -54,6 +54,18 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(c.collect(self.folder)["errors"], {})
             windows.assert_called_once()
 
+    def test_new_window_version_issues_once_without_reissuing_buoy(self):
+        old = dict(ponce=dict(issued=START), graded_through=START,
+                   windows=dict(issued=START, version="flagler-window-v1"))
+        c.save(self.folder/"status.json", c.encode(old))
+        with patch.object(c,"epoch",return_value=START+60), patch.object(c,"collect_ponce") as ponce, \
+             patch.object(c,"collect_windows",return_value=dict(issued=START+60)) as windows:
+            c.collect(self.folder)
+            status = c.collect(self.folder)
+            windows.assert_called_once()
+            ponce.assert_not_called()
+            self.assertEqual(status["windows"],dict(issued=START+60, version=w.VERSION))
+
     def test_immutable_archive_and_preview_refresh(self):
         path = self.folder/"history"/"sample"
         c.save(path,b"original")

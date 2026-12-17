@@ -14,7 +14,7 @@ ET = ZoneInfo("America/New_York")
 UTC = timezone.utc
 STEP = 1800
 DURATIONS = (60, 90, 120)
-VERSION = "flagler-window-v1"
+VERSION = "flagler-window-v2"
 NWS = "https://api.weather.gov/"
 UNITS = {"windSpeed": "wmoUnit:km_h-1", "windDirection": "wmoUnit:degree_(angle)",
          "windGust": "wmoUnit:km_h-1", "waveHeight": "wmoUnit:m", "wavePeriod": "nwsUnit:s"}
@@ -102,13 +102,15 @@ def tide_phase(events, start, end):
     return None
 
 
-def alert_during(alerts, start):
+def alerts_during(alerts, start):
     if alerts.get("type") != "FeatureCollection" or not isinstance(alerts.get("features"), list):
-        return "Alerts unavailable"
+        yield "Alerts unavailable"
+        return
     for item in alerts["features"]:
         p = item["properties"]
         if not p.get("status"):
-            return "Alerts unavailable"
+            yield "Alerts unavailable"
+            continue
         if p["status"] != "Actual" or p.get("messageType") == "Cancel":
             continue
         name = p.get("event", "")
@@ -118,10 +120,10 @@ def alert_during(alerts, start):
         when = p.get("onset") or p.get("effective")
         end = p.get("ends") or p.get("expires")
         if not when or not end:
-            return "Alerts unavailable"
+            yield "Alerts unavailable"
+            continue
         if stamp(when) < start+STEP and stamp(end) > start:
-            return name
-    return None
+            yield name or "Severe weather alert"
 
 
 def quality(height, period, speed, direction, gust):
@@ -155,11 +157,16 @@ def half_hour(start, land, sea, alerts, risk):
         row.update(speed=speed/1.609344, direction=direction, gust=gust/1.609344)
     if valid(height, 0, 40) and valid(period, 0, 40):
         row.update(height=height/.3048, period=period)
-    reason = alert_during(alerts, start)
-    if risk == "High":
-        reason = "High rip current risk"
-    elif risk not in ("Low", "Moderate"):
-        reason = "Rip outlook unavailable"
+    # A separate Rip Current Statement can accompany the daily outlook.
+    # Preserve it without obscuring concurrent storm or surf alerts.
+    reason = None
+    for event in alerts_during(alerts, start):
+        if event.casefold() == "rip current statement":
+            row["rip_statement"] = True
+        else:
+            reason = reason or event
+    if risk not in ("Low", "Moderate", "High"):
+        reason = reason or "Rip outlook unavailable"
     for source in (land, sea):
         thunder = at(source, "probabilityOfThunder", start)
         weather = at(source, "weather", start)

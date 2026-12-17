@@ -59,7 +59,42 @@ class WindowTests(unittest.TestCase):
             option = d["windows"][str(m)]
             self.assertEqual(option["best"]["end"], FIRST+m*60)
             self.assertEqual(option["alternative"]["start"], FIRST+m*60)
-            self.assertIsNone(tomorrow["windows"][str(m)]["best"])
+            self.assertEqual(tomorrow["windows"][str(m)]["best"]["start"], tomorrow["rows"][0]["start"])
+
+    def test_rip_outlook_does_not_change_scores_or_windows(self):
+        reference = self.today()
+        for risk in ("Low", "Moderate", "High"):
+            self.docs["srf"]["productText"] = SURF.replace("Moderate", risk)
+            d = self.today()
+            self.assertEqual(d["rip"], risk)
+            self.assertEqual(d["rows"], reference["rows"])
+            self.assertEqual(d["windows"], reference["windows"])
+
+    def test_rip_statement_is_preserved_without_masking_other_alerts(self):
+        self.docs["srf"]["productText"] = SURF.replace("Moderate", "High")
+        baseline = self.today()["windows"]
+        alert = dict(status="Actual", event="Rip Current Statement", severity="Moderate",
+                     effective="2026-12-17T17:00:00Z", expires="2026-12-17T18:30:00Z")
+        features = self.docs["alerts"]["features"]
+        features.append(dict(properties=alert))
+        d = self.today()
+        self.assertTrue(d["rows"][0]["rip_statement"])
+        self.assertNotIn("rip_statement", d["rows"][1])
+        self.assertEqual(d["windows"], baseline)
+        features.append(dict(properties=dict(alert,event="High Surf Warning")))
+        for _ in range(2):
+            d = self.today()
+            self.assertTrue(d["rows"][0]["rip_statement"])
+            self.assertEqual(d["rows"][0]["reason"], "High Surf Warning")
+            self.assertEqual(d["windows"]["90"]["best"]["start"], FIRST+w.STEP)
+            features.reverse()
+
+    def test_high_risk_day_can_still_fail_for_wave_quality(self):
+        self.docs["srf"]["productText"] = SURF.replace("Moderate", "High")
+        self.docs["marine"]["properties"]["wavePeriod"]["values"][0]["value"] = 5
+        d = self.today()
+        self.assertIsNone(d["windows"]["90"]["best"])
+        self.assertEqual(d["rows"][0]["reason"], "Very short period")
 
     def test_summer_and_remaining_light(self):
         issue = w.stamp("2026-07-02T19:55:00Z")

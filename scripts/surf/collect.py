@@ -117,10 +117,14 @@ def collect(folder):
         status = json.loads(path.read_bytes()) if path.exists() else {}
         status.update(checked=epoch(), errors={})
         for name, interval, capture in [("ponce",3600,collect_ponce), ("windows",1800,collect_windows)]:
-            if not due(epoch(), status.get(name, {}).get("issued", 0), interval):
+            last = status.get(name, {})
+            changed = name == "windows" and last.get("version") != w.VERSION
+            if not changed and not due(epoch(), last.get("issued", 0), interval):
                 continue
             try:
                 status[name] = capture(folder)
+                if name == "windows":
+                    status[name]["version"] = w.VERSION
                 save(path, encode(status), replace=True)
             except Exception as e:
                 status["errors"][name] = str(e)
