@@ -64,6 +64,11 @@ final class FieldReportTests: XCTestCase {
         XCTAssertNil(FieldLabels(suggesting: "Nobody out").size)
         XCTAssertNil(FieldClient.studioURL(host: "malicious.ts.net@other.example"))
         XCTAssertNotNil(FieldClient.studioURL(host: "studio.test.ts.net"))
+        XCTAssertEqual(FieldClient.studioURL(host: "Studio.test.ts.net:8443")?.absoluteString,
+                       "https://studio.test.ts.net:8443/field-archive")
+        for suffix in [":8443@other.example", ":8443/path", ":9119", ":8443\n"] {
+            XCTAssertNil(FieldClient.studioURL(host: "studio.test.ts.net" + suffix))
+        }
     }
 
     func testDurabilityAndLateAcknowledgment() async throws {

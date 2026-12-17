@@ -150,7 +150,7 @@ private struct FieldSetup: View {
                 Text("This phone keeps a journal. Notes and labels sync to the private Beach Info API. Use a dedicated field report key.")
             }
             Section {
-                TextField("studio.example.ts.net", text: $host)
+                TextField("studio.example.ts.net:8443", text: $host)
                     .disabled(!book.host.isEmpty)
                 SecureField(book.host.isEmpty ? "Archive key" : "New archive key (optional)", text: $media)
             } header: { Text("Studio archive · Optional") } footer: {

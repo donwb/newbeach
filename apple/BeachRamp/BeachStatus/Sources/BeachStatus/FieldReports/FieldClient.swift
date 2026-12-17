@@ -24,7 +24,8 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
 
     public static func studioURL(host: String) -> URL? {
         let lower = host.lowercased()
-        guard lower.range(of: #"^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net$"#, options: .regularExpression) != nil
+        // Allow a dedicated HTTPS listener when another app owns the Studio's port 443.
+        guard lower.range(of: #"\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net(?::8443)?\z"#, options: .regularExpression) != nil
         else { return nil }
         return URL(string: "https://" + lower + "/field-archive")
     }

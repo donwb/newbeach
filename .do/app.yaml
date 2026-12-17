@@ -109,6 +109,8 @@ services:
         value: "MLB/46,93"
       # Surf report: one casual surf line on the outlook; rip current risk
       # relayed verbatim from the KMLB Surf Zone Forecast.
+      # Optional private pilot. Leave FIELD_REPORT_KEY absent until enrollment.
+      # Add it as a RUN_TIME secret in the live app only. FIELD_ARCHIVE_KEY stays on the Studio.
       - key: SURF_REPORT_ENABLED
         scope: RUN_AND_BUILD_TIME
         value: "true"

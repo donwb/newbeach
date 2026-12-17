@@ -657,6 +657,8 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
 
 | Variable | Used By | Purpose |
 |----------|---------|---------|
+| `FIELD_REPORT_KEY` | API | Optional private pilot secret (32+ characters). Leave unset to disable the routes and history writer. |
+| `FIELD_ARCHIVE_ROOT`, `FIELD_ARCHIVE_KEY`, `FIELD_ARCHIVE_PORT` | Studio only | Private movie directory, separate receiver secret and optional loopback port (default 8738). See [pilot rollout](docs/FIELD-REPORTS-PILOT.md). |
 | `DATABASE_URL` | API, Ingester | PostgreSQL connection string |
 | `GIS_HOST` | Ingester | Volusia County GIS server (default: maps5.vcgov.org) |
 | `POLL_INTERVAL` | Ingester | Seconds between GIS polls (default: 60) |
