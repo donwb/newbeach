@@ -3,6 +3,7 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-17
+- Added a [local Flagler Avenue surf window preview](docs/SURF-FORECAST.md) with two days of daylight sessions, forecast comparisons and explicit no-pick cases. Preserve `build/surf/windows/snapshot-*.json` for scoring. No automatic refresh or production change.
 - Added a [local Ponce forecast experiment](docs/SURF-FORECAST.md) and separate case-sensitive NOAA relay fix on `feature/flagler-surf-forecast`. Three-hour buoy error fell 6.4% versus holding steady including missing-input fallback. No beach accuracy claim or live change. Preserve `build/surf/issue-*.json` on the Studio to score the first prospective predictions.
 - Verified iOS 1.4.1 (54) in internal TestFlight with the Duo fix, Watch and widgets. Source through `166d9d5`, Xcode 27.1. No tvOS upload or App Store submission.
 - Apple rejected the uploaded build 53 with Siri validation error 90626. Removed the device name from the observation intent description and verified the compiled metadata in build 54. Check the App Store Connect upload record after Xcode reports success. The logged-in Studio session handled signing through temporary one-time jobs because the background keychain was locked.

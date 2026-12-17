@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flagler Avenue · Surf windows</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4ec;color:#102f36;font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:896px;padding:30px 24px;margin:auto}
+header,.controls,.split,.switch{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #c6cfc9}
+.tag,.label{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:750}
+.tag{color:#116758;display:flex;align-items:center;gap:9px}
+small,footer,.sub{font-size:13px;color:#476168}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(29px,5vw,45px);letter-spacing:-.05em;line-height:1.1;margin:23px 0 4px}
+h2{font-size:21px;letter-spacing:-.03em}
+.controls{margin:20px 0 12px}
+.switch{background:#e5e7df;border-radius:12px;padding:3px;gap:0}
+button{min-height:40px;padding:6px 15px;border:0;color:inherit;font:inherit;font-weight:650;font-size:14px;background:none;border-radius:10px;cursor:pointer}
+button[aria-pressed=true]{background:#11383f;color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid #068e92;outline-offset:3px}
+#risk{background:#fce9be;color:#69420c;padding:12px 17px;border-radius:14px;font-size:14px}
+#risk[data-risk=High]{background:#ffdbcc;color:#822e18}
+#risk[data-risk=Low]{background:#e0eae5;color:#103f3c}
+a{color:inherit;text-underline-offset:3px}
+.hero{border-radius:20px;padding:24px;margin:12px 0 22px;color:white;background:#0b333c}
+.hero .label{color:#93e6c9}
+.hero>p{color:#c9dfdd;margin-top:6px}
+.hero h2{font-size:clamp(28px,5vw,40px);line-height:1.1;margin-top:7px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.slot{margin-top:18px;padding:16px;background:#174851;border-radius:14px}
+.slot h3{font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.045em;margin:6px 0 12px}
+.slot p{font-size:14px;margin:4px 0}
+.slot .note{border-top:1px solid #477078;color:#bbdedb;padding-top:10px;margin:12px 0 0;font-size:13px}
+#quip{font-style:italic;font-family:Georgia,serif;font-size:18px;margin-top:16px}
+#hours{margin:12px 0 16px;display:grid;gap:3px}
+.row{display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:6px;align-items:center;padding:9px 14px;font-size:14px;font-variant-numeric:tabular-nums;border-radius:6px}
+.row:not(.key){background:#ebece5}
+.row[data-slot=A]{background:#bcead8}
+.row[data-slot=B]{background:#d3e6ea}
+.row.key{font-size:11px;padding-block:3px;letter-spacing:1px;text-transform:uppercase;color:#476168;font-weight:700}
+.row strong{font-weight:650}
+.row i{font-size:11px;font-style:normal;padding-left:6px}
+.row .blocked{color:#844427;grid-column:2/-1}
+details{border-top:1px solid #c6cfc9;padding:16px 0;font-size:14px}
+summary{cursor:pointer;font-weight:700}
+details p{margin:10px 0}
+footer{padding-bottom:24px}
+[hidden]{display:none!important}
+@media(max-width:650px){
+ main{padding:16px 12px}
+ header{padding-bottom:12px}
+ h1{margin-top:16px}
+ .controls{margin-top:12px}
+ .switch{width:100%}button{flex:1;padding:5px}
+ .hero{padding:16px}.slot{margin:0;padding:12px}.cards:not(:empty){margin-top:14px}
+ .row{padding:8px 6px;font-size:12px;gap:3px;grid-template-columns:1fr 1.15fr .95fr .94fr}
+ .row.key{font-size:10px;letter-spacing:.4px}
+ #risk{padding:10px 12px}.hero>p{font-size:14px}
+}
+</style>
+<main>
+<header>
+<div class="tag"><svg width="32" height="20" viewBox="0 0 32 20" aria-hidden="true"><path d="M1 11Q8 12 13 5T29 5Q18 4 22 10T31 14M1 17H31" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>Beach Info &nbsp; / &nbsp; Surf lab</div>
+<small id="issued"></small>
+</header>
+<h1>Flagler Avenue</h1>
+<p class="sub">New Smyrna Beach · Experimental surf windows · All times Eastern</p>
+<div class="controls">
+<div class="switch" id="dates" role="group" aria-label="Forecast day"></div>
+<div class="switch" id="duration" role="group" aria-label="Session length"></div>
+</div>
+<section aria-live="polite">
+<div id="risk" class="split"><strong id="hazard"></strong><a href="https://forecast.weather.gov/product.php?site=MLB&amp;issuedby=MLB&amp;product=SRF&amp;format=CI&amp;version=1&amp;glossary=0">Latest NWS surf bulletin ↗</a></div>
+<div class="hero">
+<div id="surf" class="label"></div>
+<h2 id="title"></h2>
+<p id="reason"></p>
+<div class="cards" id="cards"></div>
+<p id="quip"></p>
+</div>
+</section>
+<div class="split"><h2>Daylight breakdown</h2><small id="sun"></small></div>
+<div id="hours"></div>
+<details>
+<summary>How this call works</summary>
+<p>Every half hour needs enough wave height and period, manageable wind and complete forecast data. Strong onshore wind costs more than wind along the beach. The weakest half hour gets extra weight. The second option can’t overlap the first. Small differences count as a toss-up.</p>
+<p>The wave grid describes offshore seas. The regional NWS surf estimate describes breakers. Neither can tell us how well the sandbar is working at Flagler. Tide and the separate Ponce buoy prediction are context only. These preferences still need testing against beach reports.</p>
+<p>High or missing rip outlooks, relevant alerts, missing alert data and forecast thunder can block a pick. This frozen forecast cannot track new hazards. Check current warnings, posted flags and lifeguard guidance.</p>
+<p id="sources"></p>
+<p><a id="bulletin">NWS surf forecast</a> · <a href="https://api.weather.gov/gridpoints/MLB/42,92">Wind</a> · <a href="https://api.weather.gov/gridpoints/MLB/46,93">Seas</a> · <a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8721120">NOAA tide predictions</a></p>
+</details>
+<footer>Forecast snapshot only. A window describes conditions, never water safety.</footer>
+</main>
+<script>
+const data=/*WINDOW*/null
+const el=id=>document.getElementById(id)
+const fmt=(t,options)=>new Date(t*1000).toLocaleString("en-US",{timeZone:"America/New_York",...options})
+const clock=t=>fmt(t,{hour:"numeric",minute:"2-digit"}).replace(/\s+/g," ")
+const stamp=t=>fmt(t,{month:"short",day:"numeric"})+" · "+clock(t)
+const span=w=>{
+  const a=clock(w.start), b=clock(w.end)
+  return (a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"–"+b
+}
+const compass=d=>["N","NE","E","SE","S","SW","W","NW","N"][Math.round(d/45)]
+const windType=d=>["cross-shore","onshore","offshore"][Math.abs(Math.sin(d*Math.PI/180))<.38?0:d<180?1:2]
+const unique=a=>[...new Set(a)].join(" → ")
+function range(rows,key,places=0){
+  const ns=rows.map(r=>r[key])
+  return unique([Math.min(...ns).toFixed(places),Math.max(...ns).toFixed(places)]).replace(" → ","–")
+}
+function add(parent,tag,text,cls=""){
+  const child=document.createElement(tag)
+  child.textContent=text
+  child.className=cls
+  parent.append(child)
+  return child
+}
+let day=0,minutes=90
+function choices(id,labels,selected,update){
+  labels.forEach((label,i)=>{
+    const button=add(el(id),"button",label)
+    button.setAttribute("aria-pressed",selected===i)
+    button.onclick=()=>{
+      for(const b of el(id).children)b.setAttribute("aria-pressed",b===button)
+      update(i)
+      render()
+    }
+  })
+}
+function card(d,w,letter){
+  const group=d.rows.filter(r=>r.start>=w.start && r.end<=w.end)
+  const box=add(el("cards"),"div","","slot")
+  const turn=d.turns.find(([t])=>t>=w.start && t<w.end)
+  const tide=turn?(turn[1]==="H"?"High":"Low")+" at "+clock(turn[0]):(w.tide||"Unknown")
+  add(box,"div",letter+"  /  "+unique(group.map(r=>windType(r.direction)))+" wind","label")
+  add(box,"h3",span(w))
+  add(box,"p",unique(group.map(r=>compass(r.direction)+" "+Math.round(r.direction).toString().padStart(3,"0")+"°"))+" "+range(group,"speed")+" mph · gusts to "+Math.round(Math.max(...group.map(r=>r.gust)))+" mph")
+  add(box,"p","Seas "+range(group,"height",1)+" ft at "+range(group,"period")+" s")
+  add(box,"p","Tide · "+tide)
+  const check=group.find(r=>r.divergent)||group.find(r=>r.ponce!=null)
+  if(check)add(box,"p","Ponce model · "+check.ponce.toFixed(1)+" ft at "+clock(check.ponce_target)+(check.divergent?" · differs from grid by ≥1.5 ft":""),"note")
+}
+function render(){
+  const d=data.days[day],{best,alternative:alt}=d.windows[minutes]
+  const close=alt && best.value-alt.value<3
+  const picks=[best,alt].filter(Boolean)
+  if(close)picks.sort((a,b)=>a.start-b.start)
+  el("cards").replaceChildren()
+  el("risk").dataset.risk=d.rip
+  el("hazard").textContent="NWS · "+d.rip+" rip current risk"
+  el("surf").textContent="Regional surf · "+(d.surf||"Unavailable")
+  el("quip").hidden=!best
+  if(best){
+    el("title").textContent=close?"Too close to call":"Best window · "+span(best)
+    const rows=w=>d.rows.filter(r=>r.start>=w.start && r.end<=w.end)
+    let why="No separate second window fits this session length."
+    if(alt){
+      const [a,b]=picks.map(rows)
+      const avg=(g,f)=>g.reduce((v,r)=>v+f(r),0)/g.length
+      const delta=f=>avg(a,f)-avg(b,f)
+      const on=r=>Math.max(0,r.speed*Math.sin(r.direction*Math.PI/180))
+      if(close){
+        const lighter=delta(r=>r.speed)
+        why=Math.abs(lighter)>.6 && lighter*delta(on)<0?
+          (lighter<0?"A":"B")+" has lighter wind. "+(lighter<0?"B":"A")+" has less wind pushing in from the ocean.":
+          "The difference is too small to favor either slot. Pick the one that fits your day."
+      }else{
+        why="A edges out B with "+(delta(on)<-1?"less onshore wind.":delta(r=>r.speed)<-1?
+          "lighter wind.":delta(r=>r.period)>.5?"longer wave periods.":"a better mix of wind and waves across the session.")
+      }
+    }
+    el("reason").textContent=why
+    picks.forEach((w,i)=>card(d,w,"AB"[i]))
+    el("quip").textContent=close?"Two windows. Orlando’s aiming for both.":"Orlando’s on the way. As is tradition."
+  }else{
+    const reasons=[...new Set(d.rows.map(r=>r.reason).filter(Boolean))]
+    el("title").textContent="No window picked"
+    el("reason").textContent=d.rip==="High"?"The NWS lists High rip current risk for this day.":
+      !["Low","Moderate"].includes(d.rip)?"The daily rip current outlook is unavailable.":
+      !d.sunrise||!d.sunset?"Daylight times are unavailable.":
+      d.rows.length*30<minutes?"Too little daylight left for a full session.":
+      "No continuous "+minutes+" minutes qualified. "+reasons.join(" · ")
+  }
+  el("sun").textContent=d.sunrise && d.sunset?clock(d.sunrise)+" – "+clock(d.sunset):""
+  const list=el("hours")
+  list.replaceChildren()
+  if(!d.rows.length){add(list,"small","No complete daylight intervals available.");return}
+  const key=add(list,"div","","row key")
+  for(const text of ["Start","Wind · mph","Seas · ft, s","Tide"])add(key,"span",text)
+  for(const r of d.rows){
+    const row=add(list,"div","","row")
+    const start=add(row,"strong",clock(r.start))
+    const index=picks.findIndex(w=>r.start>=w.start && r.end<=w.end)
+    if(index>=0){row.dataset.slot="AB"[index];add(start,"i",row.dataset.slot)}
+    if(r.reason && d.rip!=="High"){add(row,"span",r.reason,"blocked");continue}
+    add(row,"span",r.speed==null?"—":compass(r.direction)+" "+Math.round(r.speed))
+    add(row,"span",r.height==null?"—":r.height.toFixed(1)+" / "+r.period)
+    add(row,"span",r.tide||"—")
+  }
+}
+el("issued").textContent="Snapshot · "+stamp(data.issued)+" ET"+(Date.now()/1000-data.issued>3600?" · Archived":"")
+const src=data.sources
+el("sources").textContent="NWS surf issued "+stamp(src.surf)+". Wind updated "+stamp(src.land)+". Seas updated "+stamp(src.sea)+"."
+if(src.surf_id)el("bulletin").href="https://api.weather.gov/products/"+encodeURIComponent(src.surf_id)
+choices("dates",data.days.map(d=>fmt(Date.parse(d.date+"T12:00Z")/1000,{weekday:"short",month:"short",day:"numeric"})),0,i=>day=i)
+choices("duration",["60 min","90 min","2 hours"],1,i=>minutes=[60,90,120][i])
+render()
+</script>
+</html>

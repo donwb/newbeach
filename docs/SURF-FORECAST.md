@@ -1,8 +1,27 @@
-# Ponce wave forecast experiment
+# Ponce wave forecast and Flagler surf windows
 
 **Local only · December 17, 2026.** Can we anticipate changes in significant wave height at Ponce before we have enough observations from Flagler Avenue? The answer so far is a modest yes. No app reads these predictions. The regional surf rules, Salty text, official rip risk and ramp model are unchanged.
 
-## What we measured
+## Flagler Avenue session preview
+
+Run the window experiment from the repository root with Python 3.11+ and the standard library.
+
+```sh
+python3 -B scripts/surf/windows.py build/surf --fetch
+open build/surf/windows/window.html
+# Render the saved decision offline, preserving the issued ranking.
+python3 -B scripts/surf/windows.py build/surf --replay build/surf/windows/snapshot-1797529990.json
+```
+
+Use an existing snapshot filename on this machine. Each manual fetch saves the original inputs, issue time, version and result together under ignored `build/surf/windows/snapshot-*.json`. Preserve those files for prospective scoring. Only the self-contained HTML is needed to view the result. It is a frozen forecast. A failed required fetch leaves the previous dated page in place.
+
+- Compare 60, 90 (default) and 120 minutes for the remaining daylight today and for tomorrow, in New York time. The [Melbourne surf bulletin](https://forecast.weather.gov/product.php?site=MLB&issuedby=MLB&product=SRF&format=CI&version=1&glossary=0) supplies the FLZ141 daily rip outlook, sunrise, sunset and regional breaking surf. Only full future half hours inside daylight qualify. Longer sessions need uninterrupted coverage.
+- Use [local wind and gusts](https://api.weather.gov/gridpoints/MLB/42,92) and [marine wave height and period](https://api.weather.gov/gridpoints/MLB/46,93). Grid updates expire in 12 hours, the bulletin in 24 hours and [active coastal alerts](https://api.weather.gov/alerts/active?zone=FLZ141) in 30 minutes, all measured at issuance. Missing or High rip outlooks suppress the day. Relevant alerts, missing inputs, thunder in either grid's weather or thunder probabilities of at least 15% exclude a half hour. These are experimental filters. The page cannot establish water safety or track changes in warnings.
+- Version 1 assumes an east-facing beach. It penalizes onshore wind more than cross-shore wind, caps wave benefits and rejects seas below 1.5 ft, periods below 6 seconds, wind at least 20 mph, gusts at least 25 mph or onshore components at least 12 mph. The session score weights the average 60% and weakest interval 40%. Break ties earlier. Show the best non-overlapping alternative, treating a gap below three points as a near tie. These cutoffs and weights are provisional.
+- [NOAA station 8721120](https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8721120) supplies tide context. A Ponce model issue up to an hour old can provide a separate wave comparison within 30 minutes of a half-hour midpoint. Flag differences of at least 1.5 ft. Neither influences ranking.
+- Compare future reviewed Flagler observations only to snapshots issued before the observation. Track whether the predicted conditions matched at the observed time. A single walk cannot establish which of two windows was better. For that, compare paired observations from both windows on the same day and keep near ties separate.
+
+## What we measured at Ponce
 
 The first baseline holds the most recent available Ponce height steady. The live app only issues a regional current estimate, so it has no equivalent three-hour prediction to beat. A buoy reading cannot establish face height, clean lines, rideability or whether someone would paddle out at Flagler.
 
