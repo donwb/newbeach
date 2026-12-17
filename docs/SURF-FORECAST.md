@@ -2,6 +2,44 @@
 
 **Local only · December 17, 2026.** Can we anticipate changes in significant wave height at Ponce before we have enough observations from Flagler Avenue? The answer so far is a modest yes. No app reads these predictions. The regional surf rules, Salty text, official rip risk and ramp model are unchanged.
 
+## Automatic collection on the Mac Studio
+
+The per-user LaunchAgent `com.donwb.surf-collector` is installed as of December 17, 2026. It starts at login and wakes at minutes 25 and 55. Each wake captures a new Flagler forecast. The hourly Ponce cycle begins at minute 25. A failed source can retry on the next wake without repeating the other successful forecast. A file lock prevents overlapping runs. Launchd can coalesce missed wakes after sleep. Only the current forecast is recorded, using the time the inputs were actually available. Log in after a reboot.
+
+The private working directory is `~/Library/Application Support/BeachSurf`. It contains a copy of the collector, independent of the Git checkout. The collector never accesses report credentials, journals or media. It has no listening port. The temporary tailnet preview links only to `data/windows/window.html`. Reload the page to see new issues. The archive continues if that preview server stops. No copy goes to the production site.
+
+### Check the installation or look up a walk
+
+```sh
+root="$HOME/Library/Application Support/BeachSurf"
+job="gui/$(id -u)/com.donwb.surf-collector"
+launchctl print "$job" | grep -E 'state =|runs =|last exit|Minute'
+python3 -B "$root/collect.py" --status
+python3 -B "$root/collect.py" --at 2026-12-17T13:35:00-05:00
+tail -20 "$root/errors.log"
+```
+
+The job normally exits after each collection. Expect exit code 0 between runs. Check the last successful `issued` times in Unix seconds as well as `errors`. An unavailable required source leaves its previous archived forecast intact. A successful download may still produce a missing prediction or no pick. Inspect `method`, `rip` and `reasons`. To retry a failed cycle, run `launchctl kickstart "$job"`.
+
+Use the actual observation timestamp with UTC offset for `--at`, even if a report uploaded later. This reads only saved forecasts. It returns the latest strictly earlier issue covering the observed half hour, up to 24 hours old. It skips a forecast issued partway through that interval because its first row begins in the next half hour. Keep missing values, no-picks and lead time in the analysis. No match returns `null`.
+
+### Preserve and replay
+
+- Back up the entire `data` directory. It holds compressed `windows/snapshot-*.json.gz` files, frozen `model.json`, Ponce `issue-*.json` and matching `inputs/input-*.json.gz` files. The first manual forecasts were imported too. Those earlier Ponce issues have hashes only, with no per-issue input bundle. The collector retains history indefinitely. At the initial compressed sizes allow roughly 0.5 GB a year. There is no automated off-machine backup in this job.
+- Use `windows.py --replay` below with either a manual JSON or a compressed snapshot. Replaying in a scratch folder leaves the installed preview alone. The Ponce collector uses the original frozen coefficients and a rolling 48-hour NOAA download. It writes hashes for the model and each input. No retraining happens on schedule.
+- `data/prospective.csv` tracks Ponce forecasts only. It is empty apart from its header until an issued target's full verification interval has elapsed and a matching measurement has arrived. Each successful buoy cycle rechecks issues less than 48 hours old and preserves older scores. A long outage can leave gaps. Field reports require separate review and matching.
+
+### Installation and pause
+
+For a **new** installation only, first populate `build/surf` using the manual archive fetch below. The installer requires Python 3.11+ with NumPy, embeds that interpreter path in the plist and refuses to overwrite an existing installation. Run as the logged-in Studio user.
+
+```sh
+python3 -B scripts/surf/install_collector.py build/surf
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-collector.plist"
+```
+
+To pause for this login, run `launchctl bootout "$job"`. The bootstrap command restores the job. For code updates, unload the job, preserve the entire data directory and replace the installed scripts and template together before loading it again. Keep the original model with its version. Changes to the estimator require a separate version and archive.
+
 ## Flagler Avenue session preview
 
 Run the window experiment from the repository root with Python 3.11+ and the standard library.
@@ -53,7 +91,7 @@ python3 -B scripts/surf/forecast.py build/surf --fetch
 python3 -B scripts/surf/render.py build/surf
 ```
 
-Open `build/surf/surf.html`. The self-contained page uses only public data. There is no server, background schedule, private database access or production dependency.
+Open `build/surf/surf.html`. This manual backtest and its self-contained page use only public data. The Studio collector runs independently of this command.
 
 - The fetch command downloads the three archives and local forecasts. Run it manually for research, since it downloads the full history each time. It writes a new time-stamped `issue-*.json` using exclusive creation, with source hashes, input timestamps, forecast values and fallback status. Keep these files for future grading. A failed download aborts issuance. A missing measurement within a successful download uses the fallback above.
 - Running without `--fetch` replays local inputs. This generates a cached snapshot without recording a new forecast. `backtest.csv` contains the matched retrospective set. `score.json` records errors, coverage and delay sensitivity. `prospective.csv` scores older saved forecasts only after their entire verification window closes and a measurement exists. Revisions can affect later scores. Retain raw inputs separately when freezing a benchmark.

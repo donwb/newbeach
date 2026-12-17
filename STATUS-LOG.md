@@ -3,6 +3,7 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-17
+- Installed [automatic surf collection](docs/SURF-FORECAST.md) on the Studio. The per-user LaunchAgent saves Flagler windows at :25 and :55 and Ponce predictions hourly. Verified the first run, replay, duplicate suppression and tailnet preview. Preserve `~/Library/Application Support/BeachSurf/data` across upgrades. Field reports remain separate.
 - Added a [local Flagler Avenue surf window preview](docs/SURF-FORECAST.md) with two days of daylight sessions, forecast comparisons and explicit no-pick cases. Preserve `build/surf/windows/snapshot-*.json` for scoring. No automatic refresh or production change.
 - Added a [local Ponce forecast experiment](docs/SURF-FORECAST.md) and separate case-sensitive NOAA relay fix on `feature/flagler-surf-forecast`. Three-hour buoy error fell 6.4% versus holding steady including missing-input fallback. No beach accuracy claim or live change. Preserve `build/surf/issue-*.json` on the Studio to score the first prospective predictions.
 - Verified iOS 1.4.1 (54) in internal TestFlight with the Duo fix, Watch and widgets. Source through `166d9d5`, Xcode 27.1. No tvOS upload or App Store submission.

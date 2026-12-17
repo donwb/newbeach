@@ -29,12 +29,12 @@ def ts(text):
     return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
-def fetch(folder, now):
+def fetch(folder, now, start=START, timeout=90):
     """Keep the source responses for exact replay. Reject incomplete downloads."""
     urls = {}
     for station, fields in FIELDS.items():
         urls[station] = ("https://coastwatch.pfeg.noaa.gov/erddap/tabledap/cwwcNDBCMet.json?"
-                         f"station,time,{fields}&station=%22{station}%22&time%3E=2025-01-01T00:00:00Z"
+                         f"station,time,{fields}&station=%22{station}%22&time%3E={iso(start.timestamp())}"
                          f"&time%3C={iso(now.timestamp())}")
     urls["nsb"] = "https://api.weather.gov/gridpoints/MLB/42,92/forecast/hourly"
     urls["tide"] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?" + urlencode(dict(
@@ -44,7 +44,7 @@ def fetch(folder, now):
         end_date=(now+timedelta(days=2)).strftime("%Y%m%d")))
     for name, url in urls.items():
         req = Request(url, headers={"User-Agent": "Beach Info (https://beach.donwb.com)"})
-        with urlopen(req, timeout=90) as response:
+        with urlopen(req, timeout=timeout) as response:
             data = response.read()
         doc = json.loads(data)
         if name in FIELDS:
@@ -245,10 +245,10 @@ def forecast(stations, weather, tides, issue, results, models):
                 last_ft=float(last) if np.isfinite(last) else None, forecasts=outputs)
 
 
-def grade(folder, stations, cutoff):
+def grade(folder, stations, cutoff, paths=None):
     """Only grade previously issued local forecasts after the full target window closes."""
     rows = []
-    for path in sorted(folder.glob("issue-*.json")):
+    for path in sorted(folder.glob("issue-*.json") if paths is None else paths):
         rec = json.loads(path.read_text())
         if rec["version"] != VERSION or rec["station"] != "41070":
             continue

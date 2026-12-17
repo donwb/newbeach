@@ -1,5 +1,6 @@
 """Rank contiguous daylight sessions for Flagler Avenue from a single NWS issuance snapshot."""
 import argparse
+import gzip
 from datetime import datetime, timedelta, timezone
 import json
 import math
@@ -272,11 +273,23 @@ def fetch():
     return docs
 
 
+def render(report):
+    page = Path(__file__).with_name("window.html").read_text()
+    payload = json.dumps(report, separators=(",",":"), allow_nan=False).replace("<", r"\u003c")
+    return page.replace("/*WINDOW*/null", payload)
+
+
+def read_snapshot(path):
+    if path.suffix == ".gz":
+        return json.loads(gzip.decompress(path.read_bytes()))
+    return json.loads(path.read_text())
+
+
 def run(folder, replay=None):
     output = folder/"windows"
     output.mkdir(parents=True, exist_ok=True)
     if replay:
-        snapshot = json.loads(replay.read_text())
+        snapshot = read_snapshot(replay)
         # Render exactly what was issued, even if the ranker changes later.
         report = snapshot["original"]
     else:
@@ -288,9 +301,7 @@ def run(folder, replay=None):
         report = build(docs, issue, call)
         with (output / f"snapshot-{report['issued']}.json").open("x") as f:
             json.dump(dict(**snapshot, original=report), f, allow_nan=False)
-    page = Path(__file__).with_name("window.html").read_text()
-    payload = json.dumps(report, separators=(",",":"), allow_nan=False).replace("<", r"\u003c")
-    (output/"window.html").write_text(page.replace("/*WINDOW*/null",payload))
+    (output/"window.html").write_text(render(report))
     for day in report["days"]:
         print(day["date"],day["rip"],"rip risk")
         for minutes, options in day["windows"].items():
