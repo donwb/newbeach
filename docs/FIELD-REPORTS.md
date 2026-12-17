@@ -136,7 +136,10 @@ work changes hands. Keep portfolio release status in the existing repo files.
 - **iOS 1.4.1 (54)** — verified in internal TestFlight with the Duo toolbar fix, Watch and widgets.
   Enrollment returned 200 with the dedicated credential and 401 without it.
   No reports were written during the production check.
-- **Next** — enroll the observer’s iPhone using the pilot runbook. Keep
-  credentials out of chat and the enrollment URL.
+- **Parallel forecast work** — see the [Ponce replay](SURF-FORECAST.md).
+  The local model predicts future buoy heights. Its scores do not measure
+  breaking waves at Flagler Avenue. The public regional calculation is unchanged.
+- **Next** — check the first real observation, its earlier regional call and
+  the private media transfer if applicable. Keep practice notes out of evaluation.
 - **Open hardware checks** — Siri, lock state, outdoor dictation, actual
   camera and microphone capture, iOS scheduling and transfer via the tailnet.
