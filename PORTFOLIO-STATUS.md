@@ -4,13 +4,13 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-12-16
-summary: Web freshness and Salty live. Apple 1.4.1 (51) uploaded for testing. App Store remains on 1.4.
+last_verified: 2026-12-17
+summary: Apple TV camera redesign uploaded as tvOS 1.4.1 (52). iOS testing stays on 1.4.1 (51). App Store remains on 1.4.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
   tvos: 1.4 (47) live since 2026-11-17 (Xcode 27.1, carries the 63c8c15 ledger fix)
-  testflight: iOS and tvOS 1.4.1 (51) uploaded 2026-12-16 (Xcode 27.1, tag flight/build-51, Watch app and widgets verified in iOS archive)
+  testflight: tvOS 1.4.1 (52) uploaded 2026-12-17 from b360080. iOS 1.4.1 (51) uploaded 2026-12-16 with Watch and widgets.
   watchos: 1.4 (46) live since 2026-11-17, embedded in the iOS build with its Smart Stack widget
   web: live since 2026-12-16 (f8504e4, stale ramp fix and Salty, service worker v39)
 review: none (1.4 approved and READY_FOR_SALE on both platforms, confirmed 2026-11-17)
@@ -21,7 +21,7 @@ dispatches:
 ---
 
 ## Top open items
-1. **Check build 51 before release.** Verify TestFlight availability, stale warnings, Salty and LIVE/STILL camera behavior on iOS and tvOS, including after 10pm ET. See `STATUS-LOG.md` (2026-12-16) and `docs/CAM-RELAY.md`.
+1. **Check iOS 51 and tvOS 52 before release.** Verify stale warnings, Salty and LIVE/STILL camera behavior on hardware, including after 10pm ET. On Apple TV, check Wide and Zoom on all five cameras and confirm the chosen framing survives a relaunch. See `STATUS-LOG.md` and `docs/CAM-RELAY.md`.
 2. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
 3. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
 4. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.

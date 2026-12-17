@@ -2,6 +2,11 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-17
+- Uploaded Volusia Beach Info 1.4.1 (52) for tvOS only from `b360080` with Xcode 27.1. The Studio console retry reused build 52 after the background shell failed at signing. Xcode confirmed upload and export. iOS remains on TestFlight build 51. No App Store submission.
+- Apple TV opens in Wide by default. Select toggles Zoom and remembers it across launches. Left and Right change cameras, Down opens the city and ramp list, and Up reaches Outlook and Ask. The camera and the city can still be set independently.
+- Four unit tests and 11 UI tests passed. Verified the release build and checked the 4K simulator layouts for both camera framings, eight ramps and a simulated stale county feed.
+
 ## 2026-12-16
 - [Production run 49722096835](https://github.com/donwb/newbeach/actions/runs/49722096835) passed CI, deploy and smoke tests. Verified service worker v39, the last-clean-poll check and a live Salty surf line. Neither TRMNL plugin has been updated.
 - The 2026-12-08 viewer-log milestone passed. The on-demand camera decision still needs the per-camera counts. The Ormond-by-the-Sea outage listed in November was resolved on 2026-12-11. Earlier device checklists and backlog detail remain in `git show eaf298b:PORTFOLIO-STATUS.md`.
