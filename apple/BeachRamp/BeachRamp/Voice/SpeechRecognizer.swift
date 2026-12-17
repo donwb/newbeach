@@ -28,11 +28,17 @@ final class SpeechRecognizer {
     /// How long a pause ends the question.
     var silence: TimeInterval = 1.4
 
+    private let initialSilence: TimeInterval?
+    private var sessionID = UUID()
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en_US"))
     private let audioEngine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
-    private var silenceTimer: Timer?
+    private var silenceTask: Task<Void, Never>?
+
+    init(initialSilence: TimeInterval? = nil) {
+        self.initialSilence = initialSilence
+    }
 
     var isListening: Bool { state == .listening }
 
@@ -41,16 +47,19 @@ final class SpeechRecognizer {
     }
 
     func start() {
+        stop(deliver: false)
+        let id = sessionID
         guard let recognizer, recognizer.isAvailable else {
             state = .unavailable
             return
         }
         SFSpeechRecognizer.requestAuthorization { [weak self] auth in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.sessionID == id else { return }
                 guard auth == .authorized else { self.state = .denied; return }
                 AVAudioApplication.requestRecordPermission { granted in
                     Task { @MainActor in
+                        guard self.sessionID == id else { return }
                         guard granted else { self.state = .denied; return }
                         self.begin()
                     }
@@ -60,7 +69,7 @@ final class SpeechRecognizer {
     }
 
     private func begin() {
-        stop(deliver: false)
+        let id = sessionID
         transcript = ""
 
         let session = AVAudioSession.sharedInstance()
@@ -95,13 +104,16 @@ final class SpeechRecognizer {
             return
         }
 
-        state = .listening
+        startListening()
         task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
             Task { @MainActor in
-                guard let self, self.state == .listening else { return }
+                guard let self, self.sessionID == id, self.state == .listening else { return }
                 if let result {
-                    self.transcript = result.bestTranscription.formattedString
-                    self.armSilence()
+                    let text = result.bestTranscription.formattedString
+                    if !text.isEmpty {
+                        self.transcript = text
+                        self.armSilence(after: self.silence)
+                    }
                     if result.isFinal { self.stop(deliver: true) }
                 }
                 if error != nil { self.stop(deliver: !self.transcript.isEmpty) }
@@ -109,16 +121,33 @@ final class SpeechRecognizer {
         }
     }
 
-    private func armSilence() {
-        silenceTimer?.invalidate()
-        silenceTimer = Timer.scheduledTimer(withTimeInterval: silence, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.stop(deliver: true) }
+    private func startListening() {
+        state = .listening
+        if let initialSilence { armSilence(after: initialSilence) }
+    }
+
+    #if DEBUG
+    /// Drive the field demo through the same stop and timeout paths without microphone access.
+    func simulateDictation(_ words: String) {
+        stop(deliver: false)
+        transcript = words
+        startListening()
+    }
+    #endif
+
+    private func armSilence(after delay: TimeInterval) {
+        silenceTask?.cancel()
+        silenceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.stop(deliver: true)
         }
     }
 
     func stop(deliver: Bool) {
-        silenceTimer?.invalidate()
-        silenceTimer = nil
+        sessionID = UUID()
+        silenceTask?.cancel()
+        silenceTask = nil
         let wasListening = state == .listening
         if audioEngine.isRunning {
             audioEngine.stop()
@@ -127,8 +156,8 @@ final class SpeechRecognizer {
         request?.endAudio()
         task?.cancel()
         task = nil
+        if wasListening, request != nil { restoreSession() }
         request = nil
-        if wasListening { restoreSession() }
         state = .idle
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         if deliver, wasListening, !text.isEmpty {

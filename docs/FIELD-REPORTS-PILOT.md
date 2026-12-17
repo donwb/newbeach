@@ -23,6 +23,12 @@ iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Stu
 3. Enter the Studio’s Tailscale DNS name followed by `:8443` with no scheme or path. Save settings. You can postpone the archive settings for a voice-only test.
 4. Start with a synthetic note. Confirm that the journal shows it as synced. Check the closed Duo screen, try Siri, then test a short video with Tailscale enabled. Delete the synthetic report and verify that pending deletions clear.
 
+## Quick access after enrollment
+
+On the closed Duo, tap **Field reports** below the conditions strip and above the ramp filters. To open this same sheet from Shortcuts, create a shortcut named **Field Reports** with a URL action containing `beachinfo://field-reports` followed by Open URLs. Add it to the Home Screen or assign it to the Action Button. The link carries no credentials and starts no recording. The separate “Siri, log surf with Beach Info” action asks for a description and saves it.
+
+In build 54, tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
+
 ## Deployment reference
 
 1. Confirm the deployment window with Don. A push to main triggers CI and a production deployment. Migration 016 adds two tables. With no `FIELD_REPORT_KEY` the routes and history recorder stay off. Keep conditions logging and the surf report enabled during the pilot.
