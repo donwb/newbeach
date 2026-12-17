@@ -8,6 +8,7 @@
 import SwiftUI
 import AVFoundation
 import AppIntents
+import BackgroundTasks
 import BeachStatus
 
 /// Exists only to force-and-hold landscape while the live cam is up. UIKit
@@ -27,6 +28,13 @@ struct BeachRampApp: App {
     @UIApplicationDelegateAdaptor(OrientationDelegate.self) private var delegate
 
     init() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: FieldBook.refreshID, using: .main) { task in
+            let work = Task { @MainActor in
+                await FieldBook.shared.sync()
+                task.setTaskCompleted(success: !Task.isCancelled && FieldBook.shared.issue == nil)
+            }
+            task.expirationHandler = { work.cancel() }
+        }
         BeachFont.registerFonts()
         // Register the Siri phrases (App Shortcuts) on every launch; the
         // system also reads them at install, but this makes it explicit.

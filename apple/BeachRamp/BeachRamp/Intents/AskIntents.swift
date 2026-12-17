@@ -134,6 +134,16 @@ struct BestBeachDayIntent: AppIntent {
 struct BeachAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
+            intent: LogSurfObservationIntent(),
+            phrases: [
+                "Log surf with \(.applicationName)",
+                "Field report with \(.applicationName)",
+                "Log a surf report in \(.applicationName)",
+            ],
+            shortTitle: "Log surf",
+            systemImageName: "waveform"
+        )
+        AppShortcut(
             intent: AskBeachIntent(),
             phrases: [
                 // Siri treats a leading "Ask …" as a chat hand-off on newer

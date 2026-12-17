@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Record an optional short video of the surf for your private field report.</string>
+	<key>UIBackgroundModes</key>
+	<array><string>processing</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>com.donwb.BeachRampTV.field-sync</string></array>
 	<!-- Merged into the generated Info.plist (GENERATE_INFOPLIST_FILE stays
 	     YES; this file carries only what build settings cannot express).
 	     Alternative spoken names for Siri: the home-screen label is "Beach

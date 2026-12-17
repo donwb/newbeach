@@ -15,6 +15,7 @@ import BeachStatus
 /// board; iPad reuses it until the wide board lands.
 struct ContentView: View {
     @State private var viewModel = BeachViewModel()
+    @State private var fields = FieldBook.shared
     @State private var ground: GroundModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -53,6 +54,10 @@ struct ContentView: View {
             LiveCamFullscreenView(viewModel: viewModel)
                 .environment(\.ground, ground.state)
         }
+        .sheet(isPresented: $fields.presented) {
+            FieldReportsView(book: fields)
+        }
+        .task { await fields.activate() }
         .environment(\.ground, ground.state)
         .environment(\.skyPalette, ground.state.palette)
         .animation(reduceMotion ? nil : .easeInOut(duration: 2), value: ground.state.altitude)
@@ -97,6 +102,10 @@ struct ContentView: View {
             await viewModel.refresh()
         }
         .onOpenURL { url in
+            if url.scheme == "beachinfo", url.host == "field-reports" {
+                fields.presented = true
+                return
+            }
             // beachinfo://ask?listen=1 from a widget's Ask button: straight
             // into the Ask bar, listening — no Siri in between.
             guard url.scheme == "beachinfo", url.host == "ask" else { return }
@@ -106,6 +115,7 @@ struct ContentView: View {
             if newPhase == .active {
                 ground.refresh()
                 Task {
+                    await fields.activate()
                     await viewModel.refresh()
                 }
             }

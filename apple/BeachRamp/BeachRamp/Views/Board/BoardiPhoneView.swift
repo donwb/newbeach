@@ -47,6 +47,16 @@ struct BoardiPhoneView: View {
                 weather: viewModel.weather
             )
 
+            if FieldBook.shared.enrolled {
+                Button { FieldBook.shared.presented = true } label: {
+                    Label("Field reports", systemImage: "waveform")
+                        .font(.archivo(15, weight: .bold))
+                        .foregroundStyle(t.ink)
+                        .frame(minHeight: 44)
+                }
+                .padding(.horizontal, 18)
+            }
+
             FilterBarView(viewModel: viewModel)
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
