@@ -14,7 +14,16 @@ FIELD_REPORT_E2E=1 go test -count=1 -run TestPhoneToStudio ./internal/fieldrepor
 
 This exercises the real Swift journal and HTTP client, Go endpoints, migration, historical comparison, correction, a synthetic file spanning two chunks and erasure. Ordinary Go tests skip this Mac-only check. Also run `swift test` from `apple/BeachRamp/BeachStatus` and `FieldReportUITests` in the iOS scheme.
 
-## Rollout after coordination
+## Enroll the pilot phone
+
+iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
+
+1. Install the iOS build from TestFlight. Open `beachinfo://field-reports` in Safari on the phone.
+2. The owner-only directory `~/Library/Application Support/BeachFieldReports/` on the Studio holds `report.key` for the API and `archive.key` for video. Enter the contents without the trailing newline. Use a private transfer between your own devices. Never paste keys into chat, terminal output or URLs.
+3. Enter the Studio’s Tailscale DNS name followed by `:8443` with no scheme or path. Save settings. You can postpone the archive settings for a voice-only test.
+4. Start with a synthetic note. Confirm that the journal shows it as synced. Check the closed Duo screen, try Siri, then test a short video with Tailscale enabled. Delete the synthetic report and verify that pending deletions clear.
+
+## Deployment reference
 
 1. Confirm the deployment window with Don. A push to main triggers CI and a production deployment. Migration 016 adds two tables. With no `FIELD_REPORT_KEY` the routes and history recorder stay off. Keep conditions logging and the surf report enabled during the pilot.
 2. Generate separate random secrets for the API and archive, for example two independent runs of `openssl rand -hex 32`. Store them in private secret storage. Configure `FIELD_REPORT_KEY` on the API. Never reuse the chat, publisher, admin or camera keys. Do not send secrets in URLs or commit them. The test fixture credentials are for localhost only.

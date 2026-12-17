@@ -101,7 +101,7 @@ Read this section, inspect the current branch, diff and recent history, and
 verify the last completed check before continuing. Update this section when
 work changes hands. Keep portfolio release status in the existing repo files.
 
-- **Backend** — `47f53de` deployed with migration 016. Reporting and history are disabled.
+- **Backend** — `47f53de` deployed with migration 016. Private reporting and history enabled.
 - **Feasibility** — a temporary copy of the iOS project built for the
   simulator with a separate String-parameter report action. Xcode generated
   both new shortcut phrases and retained Ask. This checked compilation and
@@ -133,8 +133,10 @@ work changes hands. Keep portfolio release status in the existing repo files.
 - **Duo outer display** — checked native 1398 × 2034 captures. The form now
   keeps Save and Cancel visible when scrolled down. All three UI tests passed
   on the closed Duo and iPhone 17 Pro. The unsigned iPhone Release build passed.
-- **Next** — coordinate activating the private API with a new independent
-  secret and get approval for an iOS flight. Use the pilot runbook for
-  enrollment. Do not send credentials in chat or through the enrollment URL.
+- **iOS 1.4.1 (54)** — verified in internal TestFlight with the Duo toolbar fix, Watch and widgets.
+  Enrollment returned 200 with the dedicated credential and 401 without it.
+  No reports were written during the production check.
+- **Next** — enroll the observer’s iPhone using the pilot runbook. Keep
+  credentials out of chat and the enrollment URL.
 - **Open hardware checks** — Siri, lock state, outdoor dictation, actual
   camera and microphone capture, iOS scheduling and transfer via the tailnet.
