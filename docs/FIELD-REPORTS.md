@@ -120,7 +120,15 @@ work changes hands. Keep portfolio release status in the existing repo files.
   reviewed examples justify a model. The Studio serializes archival writes.
   Defer compute-heavy inference and training. Keep a local movie for playback
   until explicit deletion. Use an editable location instead of collecting GPS.
-- **Next** — review with Don before coordinating the API rollout and
-  private Studio configuration. No changes to the live system have been made.
+- **Preflight** — the Studio already serves two apps on 443 and 9119.
+  The client also accepts a dedicated tailnet HTTPS listener on 8443.
+  Swift tests, the unsigned Release build, Go race tests, vet and staticcheck
+  passed. A temporary loopback receiver resumed a synthetic upload across
+  a process restart, verified the digest, deleted it and rejected a replay
+  after a second restart. All temporary receivers stopped.
+- **Next** — get explicit approval for the production push (migration 016,
+  reporting disabled) and the persistent Studio receiver with a private
+  Tailscale route. Neither has run. Confirm API activation and TestFlight
+  separately.
 - **Open hardware checks** — Siri, lock state, outdoor dictation, actual
   camera and microphone capture, iOS scheduling and transfer via the tailnet.
