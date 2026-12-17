@@ -101,7 +101,7 @@ Read this section, inspect the current branch, diff and recent history, and
 verify the last completed check before continuing. Update this section when
 work changes hands. Keep portfolio release status in the existing repo files.
 
-- **Baseline** — main at `7675162`. No report code deployed.
+- **Backend** — `47f53de` deployed with migration 016. Reporting and history are disabled.
 - **Feasibility** — a temporary copy of the iOS project built for the
   simulator with a separate String-parameter report action. Xcode generated
   both new shortcut phrases and retained Ask. This checked compilation and
@@ -109,8 +109,7 @@ work changes hands. Keep portfolio release status in the existing repo files.
 - **Local pilot** — branch `feature/field-reports` has the phone journal,
   App Intent, video recorder, private API, migration 016 and separate
   Studio archive receiver. See the [pilot runbook](FIELD-REPORTS-PILOT.md).
-  Don authorized local commits. Coordinate this larger backend push and
-  check in before any TestFlight upload.
+  Check in before any TestFlight upload.
 - **Verification** — the synthetic Swift-to-Go test exercised both services
   and Postgres including a multi-part file and deletion. The unsigned Release
   build contains the report phrases. The simulator can save a typed report,
@@ -126,9 +125,16 @@ work changes hands. Keep portfolio release status in the existing repo files.
   passed. A temporary loopback receiver resumed a synthetic upload across
   a process restart, verified the digest, deleted it and rejected a replay
   after a second restart. All temporary receivers stopped.
-- **Next** — get explicit approval for the production push (migration 016,
-  reporting disabled) and the persistent Studio receiver with a private
-  Tailscale route. Neither has run. Confirm API activation and TestFlight
-  separately.
+- **Studio** — the per-user LaunchAgent listens on loopback 8738 through
+  tailnet-only HTTPS 8443. Verified authorization, resumption, digest,
+  owner-only file mode and deletion from the Studio using synthetic bytes.
+  Existing proxy mappings were preserved. The 443 proxy returned 502 because
+  its target on 8780 was offline. There is no confirmed independent clip backup.
+- **Duo outer display** — checked native 1398 × 2034 captures. The form now
+  keeps Save and Cancel visible when scrolled down. All three UI tests passed
+  on the closed Duo and iPhone 17 Pro. The unsigned iPhone Release build passed.
+- **Next** — coordinate activating the private API with a new independent
+  secret and get approval for an iOS flight. Use the pilot runbook for
+  enrollment. Do not send credentials in chat or through the enrollment URL.
 - **Open hardware checks** — Siri, lock state, outdoor dictation, actual
   camera and microphone capture, iOS scheduling and transfer via the tailnet.

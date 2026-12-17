@@ -3,6 +3,8 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-17
+- Deployed `47f53de` through [CI](https://github.com/donwb/newbeach/actions/runs/50103864784). Migration 016 applied. Report ingestion and history remain off. Public health, outlook and cameras passed checks. The private Studio receiver on tailnet HTTPS 8443 passed synthetic upload, resume, checksum and deletion. No TestFlight upload.
+- Fixed disappearing Save and Cancel controls after scrolling to the earlier call on the Duo outer display. All three Field Reports UI tests passed on the closed Duo and iPhone 17 Pro simulators. Unsigned iPhone Release build passed. Check locked Siri, physical camera, microphone and mobile transfer after enrollment.
 - Field Reports staged locally on `feature/field-reports`. Private iPhone journal, Siri action, video capture, forecast history, owner-only sync and a loopback Studio receiver. Synthetic integration tests passed. No push, Studio service installation or flight. See [pilot checks](docs/FIELD-REPORTS-PILOT.md) before coordinating deployment and device testing.
 - Uploaded Volusia Beach Info 1.4.1 (52) for tvOS only from `b360080` with Xcode 27.1. The Studio console retry reused build 52 after the background shell failed at signing. Xcode confirmed upload and export. iOS remains on TestFlight build 51. No App Store submission.
 - Apple TV opens in Wide by default. Select toggles Zoom and remembers it across launches. Left and Right change cameras, Down opens the city and ramp list, and Up reaches Outlook and Ask. The camera and the city can still be set independently.

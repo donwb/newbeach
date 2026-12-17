@@ -5,14 +5,14 @@ repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
 last_verified: 2026-12-17
-summary: Field Reports pilot staged locally for review. TestFlight remains tvOS 1.4.1 (52) and iOS 1.4.1 (51). App Store remains on 1.4.
+summary: Field Reports backend deployed with reporting disabled. Private Studio receiver verified. TestFlight remains tvOS 1.4.1 (52) and iOS 1.4.1 (51). App Store remains on 1.4.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
   tvos: 1.4 (47) live since 2026-11-17 (Xcode 27.1, carries the 63c8c15 ledger fix)
   testflight: tvOS 1.4.1 (52) uploaded 2026-12-17 from b360080. iOS 1.4.1 (51) uploaded 2026-12-16 with Watch and widgets.
   watchos: 1.4 (46) live since 2026-11-17, embedded in the iOS build with its Smart Stack widget
-  web: live since 2026-12-16 (f8504e4, stale ramp fix and Salty, service worker v39)
+  web: live since 2026-12-17 (47f53de, Field Reports disabled, service worker v39)
 review: none (1.4 approved and READY_FOR_SALE on both platforms, confirmed 2026-11-17)
 next_dates: []
 blockers: []
