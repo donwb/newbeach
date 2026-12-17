@@ -85,6 +85,7 @@ struct FieldEditor: View {
             }
             .navigationTitle(editing ? "Field report" : (isVideo ? "Video report" : "Voice note"))
             .navigationBarTitleDisplayMode(.inline)
+            .fieldReportToolbar()
             .interactiveDismissDisabled(saving || !editing && (!draft.note.isEmpty || clip != nil))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }

@@ -16,12 +16,15 @@ final class FieldReportUITests: XCTestCase {
         app.launch()
         let voice = app.buttons["field.voice"]
         XCTAssertTrue(voice.waitForExistence(timeout: 15))
+        XCTAssertTrue(voice.isHittable)
+        XCTAssertTrue(app.buttons["field.video"].isHittable)
         capture("Field journal")
         voice.tap()
         let note = app.descendants(matching: .any)["field.note"]
         XCTAssertTrue(note.waitForExistence(timeout: 6))
         let save = app.buttons["field.save"]
         XCTAssertFalse(save.isEnabled)
+        capture("Voice entry")
         note.tap()
         let text = "Glassy surf \(UUID().uuidString.prefix(6))"
         note.typeText(text)
@@ -55,11 +58,14 @@ final class FieldReportUITests: XCTestCase {
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["Knee-high. Bring the log. Leave the ego."].waitForExistence(timeout: 5))
         capture("Earlier evidence")
+        XCTAssertTrue(app.buttons["field.save"].isHittable)
+        XCTAssertTrue(app.buttons["Cancel"].isHittable)
         app.buttons["Cancel"].tap()
         let video = app.buttons["field.video"]
         XCTAssertTrue(video.waitForExistence(timeout: 6))
         video.tap()
         XCTAssertTrue(app.buttons["Record up to 30 seconds"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Record up to 30 seconds"].isHittable)
         XCTAssertFalse(app.buttons["field.save"].isEnabled)
         capture("Video entry")
     }

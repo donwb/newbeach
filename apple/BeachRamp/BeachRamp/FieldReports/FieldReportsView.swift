@@ -1,6 +1,23 @@
 import SwiftUI
 import BeachStatus
 
+extension View {
+    // The closed Duo can hide the entire navigation bar as the form scrolls.
+    // Keep Save and Cancel reachable while reviewing a call at the bottom.
+    @ViewBuilder
+    func fieldReportToolbar() -> some View {
+        #if canImport(SwiftUICore, _version: 8.0.85)
+        if #available(iOS 27.0, *) {
+            self.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 struct FieldReportsView: View {
     @Bindable var book: FieldBook
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +37,7 @@ struct FieldReportsView: View {
             }
             .navigationTitle("Field reports")
             .navigationBarTitleDisplayMode(.inline)
+            .fieldReportToolbar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
