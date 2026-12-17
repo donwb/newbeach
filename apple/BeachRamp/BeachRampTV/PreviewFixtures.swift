@@ -309,7 +309,7 @@ enum PreviewFixtures {
     struct ChatTransport: BeachStatus.ChatTransport {
         func send(_ request: ChatRequest, key: String) async throws -> ChatResponse {
             try? await Task.sleep(for: .seconds(1))
-            return ChatResponse(reply: chatTurns[1].text, sources: chatSources)
+            return await MainActor.run { ChatResponse(reply: chatTurns[1].text, sources: chatSources) }
         }
     }
 

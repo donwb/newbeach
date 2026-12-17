@@ -7,9 +7,9 @@ import BeachStatus
 
 /// Focus identity for the whole screen — one enum instead of scattered
 /// FocusStates, so surface open/close can stash and restore a single value.
-enum RootFocus: Hashable {
+nonisolated enum RootFocus: Hashable {
     case outlookButton
-    case cam(String)     // camera id
+    case camera
     case rampsHeader     // "RAMPS ‹ City ›"
     case ramp(String)    // ramp accessID
     case surface         // the open pull surface's hidden focus owner
@@ -20,8 +20,7 @@ enum RootFocus: Hashable {
     case chatKeySave
 }
 
-/// Which pull surface is replacing the ledger. The header and the picture
-/// never move; these swap the bottom 630pt only.
+/// Full detail surfaces temporarily use the wide camera crop.
 enum TVSurface: Equatable {
     case outlook
     case rampDetail(Ramp)
@@ -38,13 +37,10 @@ enum TVSurface: Equatable {
     }
 }
 
-/// One cell of the header's sun/weather display. A cell with a `symbol`
-/// (SF Symbol name) draws the glyph in place of the text label — the
-/// sunrise/sunset pair.
+/// One weather reading in the camera header.
 struct WeatherCell: Identifiable, Equatable {
     let label: String
     let value: String
-    var symbol: String?
     var id: String { label }
 }
 
@@ -67,20 +63,22 @@ struct TVRampRowModel: Identifiable, Equatable {
     let nextLabel: String?
 }
 
-/// The surf block: window label ("Now"), the report line verbatim, facts.
+/// Typography only. Preserve the server line, including any further sentences.
 struct TVSurfBoxModel: Equatable {
-    let windowLabel: String
-    let headline: String
+    let line: String
+    let period: Int?
+    let risk: String?
     let detail: String
-    let hasRead: Bool
-}
 
-/// One weekend day slot in the right box.
-struct TVWeekendSlot: Identifiable, Equatable {
-    let id: String       // server date label
-    let dayName: String
-    let headline: String
-    let metrics: String
+    var headline: String {
+        guard let split = line.range(of: ". ") else { return line }
+        return String(line[...split.lowerBound])
+    }
+
+    var aside: String? {
+        guard let split = line.range(of: ". ") else { return nil }
+        return String(line[split.upperBound...])
+    }
 }
 
 /// One row of the Beach outlook table.

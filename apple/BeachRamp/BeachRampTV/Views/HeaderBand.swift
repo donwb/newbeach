@@ -1,164 +1,120 @@
 import SwiftUI
 import BeachStatus
 
-/// The 110pt top band: brand, the weather display, the Beach outlook button,
-/// and the clock. Never moves, never rescales — whatever is happening below,
-/// this row holds still. The weather trio is a read-only display, not a
-/// control; the outlook button is the only bordered element on the resting
-/// screen, which is what makes it read as pressable among all the ruled type.
 struct HeaderBand: View {
+    let camera: Camera?
+    let mode: CamMode
+    let framing: TVMetrics.Framing
     let weatherCells: [WeatherCell]
     let time: String
-    /// Minutes since the ramps feed last loaded, once stale. Nil = live.
-    /// Not in the design mock — retained deliberately: freshness is
-    /// safety-critical for this app.
     let staleMinutes: Int?
-    /// The outlook button dims out of the focus graph while a surface is up.
+    let toolsOpen: Bool
+    let cameraEnabled: Bool
     let surfaceOpen: Bool
     let focus: FocusState<RootFocus?>.Binding
+    let onToggle: () -> Void
+    let onMove: (MoveCommandDirection) -> Void
     let onOpenOutlook: () -> Void
-    var onOpenAsk: (() -> Void)? = nil
+    let onOpenAsk: () -> Void
+    let onReturn: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 40) {
-            Text("Volusia Beach Info")
-                .tv(32, .extraBold, tracking: -0.02)
-                .foregroundStyle(TVInk.type)
-
+        HStack(spacing: 36) {
+            cameraButton
             Spacer(minLength: 0)
-
-            HStack(alignment: .center, spacing: 28) {
-                HStack(alignment: .firstTextBaseline, spacing: 34) {
-                    ForEach(weatherCells) { cell in
-                        cellText(cell)
-                            .monospacedDigit()
-                            .lineLimit(1)
+            if toolsOpen {
+                tool("Beach outlook", .outlookButton, action: onOpenOutlook)
+                tool("Ask", .askButton, action: onOpenAsk)
+                Text("↓ Back to surf").tv(26, .semiBold).foregroundStyle(TVInk.sand)
+            } else {
+                ForEach(weatherCells) { cell in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(cell.label).tvLabel(24, color: TVInk.typeMuted)
+                        Text(cell.value).tv(34, .bold, tracking: -0.015)
+                            .foregroundStyle(TVInk.type)
                     }
                 }
-
+            }
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(time).tv(46, .bold, tracking: -0.03).monospacedDigit()
+                    .foregroundStyle(TVInk.type)
                 if let staleMinutes {
-                    Text("Stale · \(staleMinutes) min")
-                        .tv(24, .semiBold)
-                        .foregroundStyle(TVInk.typeDim)
+                    Text("Stale · \(staleMinutes) min").tv(24, .bold)
+                        .foregroundStyle(TVInk.sand)
                         .accessibilityIdentifier("staleChip")
                 }
-
-                outlookButton
-
-                if onOpenAsk != nil {
-                    askButton
-                }
-
-                Text(time)
-                    .tv(44, .semiBold, tracking: -0.025)
-                    .monospacedDigit()
-                    .foregroundStyle(TVInk.type)
-                    .padding(.leading, 12)
-                    .overlay(alignment: .leading) {
-                        Rectangle().fill(TVInk.rule).frame(width: 2)
-                    }
             }
+            .padding(.leading, 32)
+            .overlay(alignment: .leading) { Rectangle().fill(TVInk.rule).frame(width: 2) }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.72)
         .padding(.horizontal, TVMetrics.sidePad)
         .frame(height: TVMetrics.header)
-        .focusSection()
     }
 
-    /// Label + value as one Text run so the baseline math stays free. A
-    /// symbol cell (sunrise/sunset) draws its glyph where the word would go.
-    private func cellText(_ cell: WeatherCell) -> Text {
-        let value = Text(cell.value).tv(28, .extraBold)
-            .foregroundStyle(TVInk.type)
-        if let symbol = cell.symbol {
-            return Text(Image(systemName: symbol)).tv(24)
-                .foregroundStyle(TVInk.typeMuted)
-                + Text(" ") + value
+    private var modeLabel: String {
+        switch mode {
+        case .live: "Live"
+        case .still: "Still"
+        case .offline: "Offline"
         }
-        return Text("\(cell.label) ").tv(28)
-            .foregroundStyle(TVInk.typeMuted)
-            + value
     }
 
-    private var isFocused: Bool { focus.wrappedValue == .outlookButton }
-    private var isAskFocused: Bool { focus.wrappedValue == .askButton }
-
-    private var outlookButton: some View {
-        Button(action: onOpenOutlook) {
-            borderedLabel("Beach outlook", focused: isFocused)
-        }
-        .buttonStyle(BareButtonStyle())
-        // Disabled (not .focusable(false)) while a surface is open — a
-        // .focusable modifier on a Button intercepts Select on tvOS.
-        .disabled(surfaceOpen)
-        .focused(focus, equals: .outlookButton)
-        .accessibilityIdentifier("outlookButton")
-    }
-
-    /// "Ask ›": the chat surface. Same bordered sand treatment as the
-    /// outlook button so the two read as the header's pair of controls.
-    private var askButton: some View {
-        Button(action: { onOpenAsk?() }) {
-            borderedLabel("Ask", focused: isAskFocused)
+    private var cameraButton: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 21) {
+                Text("‹").tv(42, .bold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(camera?.name ?? "Volusia Beach")
+                        .tv(43, .extraBold, tracking: -0.025)
+                        .foregroundStyle(TVInk.type)
+                    Text(modeLabel).tvLabel(22, color: mode == .live ? TVInk.sand : TVInk.type)
+                        .accessibilityIdentifier("camStrip.watching")
+                }
+                Text("›").tv(42, .bold)
+                if cameraEnabled {
+                    HStack(spacing: 12) {
+                        Image(systemName: framing == .wide ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                            .font(.archivo(24, weight: .bold))
+                        Text(framing.action).tv(26, .bold)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .overlay(Rectangle().strokeBorder(TVInk.sand.opacity(0.55), lineWidth: 2))
+                }
+            }
+            .foregroundStyle(TVInk.sand)
         }
         .buttonStyle(BareButtonStyle())
-        .disabled(surfaceOpen)
-        .focused(focus, equals: .askButton)
-        .accessibilityIdentifier("askButton")
+        .disabled(!cameraEnabled)
+        .focused(focus, equals: .camera)
+        .accessibilityIdentifier(camera.map { "camStrip.\($0.id)" } ?? "camera.unavailable")
+        .accessibilityLabel("\(camera?.name ?? "Volusia Beach"), \(modeLabel), \(framing.rawValue)")
+        .accessibilityValue("watching")
+        .accessibilityHint("Select for \(framing.action). Left or right changes camera. Up for outlook and Ask. Down for ramps.")
+        .onMoveCommand(perform: onMove)
     }
 
-    private func borderedLabel(_ title: String, focused: Bool) -> some View {
-        HStack(spacing: 16) {
-            Text(title)
-                .tv(28, .bold)
-                .foregroundStyle(focused ? TVInk.onSand : TVInk.type)
-            Text("›")
-                .tv(28, .bold)
-                .foregroundStyle(focused ? TVInk.onSand : TVInk.sand)
+    private func tool(_ title: String, _ target: RootFocus, action: @escaping () -> Void) -> some View {
+        let selected = focus.wrappedValue == target
+        return Button(action: action) {
+            Text(title).tv(32, .bold)
+                .padding(.horizontal, 24).padding(.vertical, 14)
+                .foregroundStyle(selected ? TVInk.onSand : TVInk.type)
+                .background(selected ? TVInk.sand : Color.clear)
+                .overlay(Rectangle().strokeBorder(TVInk.sand, lineWidth: 2))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 9)
-        .background(Rectangle().fill(focused ? TVInk.sand : .clear))
-        .overlay(Rectangle().strokeBorder(TVInk.sand, lineWidth: 2))
+        .buttonStyle(BareButtonStyle())
+        .disabled(surfaceOpen)
+        .focused(focus, equals: target)
+        .accessibilityIdentifier(target == .outlookButton ? "outlookButton" : "askButton")
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: focus.wrappedValue = .outlookButton
+            case .right: focus.wrappedValue = .askButton
+            case .down: onReturn()
+            default: break
+            }
+        }
     }
 }
-
-#if DEBUG
-#Preview("Header", traits: .fixedLayout(width: 1920, height: 110)) {
-    @Previewable @FocusState var focus: RootFocus?
-    HeaderBand(
-        weatherCells: [
-            WeatherCell(label: "Sunrise", value: "6:59", symbol: "sunrise.fill"),
-            WeatherCell(label: "Sunset", value: "7:52", symbol: "sunset.fill"),
-            WeatherCell(label: "Water", value: "82°"),
-            WeatherCell(label: "Air", value: "91°"),
-            WeatherCell(label: "Wind", value: "SW 5"),
-        ],
-        time: "1:23 PM",
-        staleMinutes: nil,
-        surfaceOpen: false,
-        focus: $focus,
-        onOpenOutlook: {},
-        onOpenAsk: {}
-    )
-    .background(TVSky.previewNoon)
-}
-
-#Preview("Header · stale", traits: .fixedLayout(width: 1920, height: 110)) {
-    @Previewable @FocusState var focus: RootFocus?
-    HeaderBand(
-        weatherCells: [
-            WeatherCell(label: "Sunrise", value: "6:59", symbol: "sunrise.fill"),
-            WeatherCell(label: "Sunset", value: "7:52", symbol: "sunset.fill"),
-            WeatherCell(label: "Water", value: "82°"),
-            WeatherCell(label: "Air", value: "91°"),
-            WeatherCell(label: "Wind", value: "SW 5"),
-        ],
-        time: "1:23 PM",
-        staleMinutes: 14,
-        surfaceOpen: false,
-        focus: $focus,
-        onOpenOutlook: {}
-    )
-    .background(TVSky.previewNight)
-}
-#endif

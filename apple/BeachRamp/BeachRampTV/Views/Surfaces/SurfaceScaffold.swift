@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// Shared chrome for the two pull surfaces. A surface replaces the ledger
-/// and the cam strip — 630pt on an opaque ink field — and never the picture:
-/// the header and the beach hold still while the bottom cross-fades.
-///
+/// Shared lower panel for the detailed views, below the wide camera.
 /// The scaffold owns focus while open via a hidden focusable (the surfaces
 /// themselves are read-only), so Back has a home to fire from; the header's
 /// outlook button leaves the focus graph while a surface is up.
@@ -34,10 +31,10 @@ struct SurfaceScaffold<Content: View>: View {
     }
 }
 
-/// The "Back returns the ledger" hint every surface carries at its top right.
+/// Shared exit hint for the three surfaces.
 struct SurfaceBackHint: View {
     var body: some View {
-        Text("Back returns the ledger")
+        Text("Press Back to return")
             .tv(24)
             .foregroundStyle(TVInk.inactive)
     }

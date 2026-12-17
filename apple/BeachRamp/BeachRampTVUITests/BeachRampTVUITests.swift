@@ -7,13 +7,7 @@
 
 import XCTest
 
-/// Remote-navigation tests for the video-first board's focus graph. There
-/// is no mode toggle: the resting screen is header (outlook button) over the
-/// picture over the cam strip over the ledger. Focus rows: cam strip →
-/// ramps header → ramp rows; the outlook button sits above the strip; the
-/// right box has no focusables in v1, so Left/Right stays box-local for
-/// free. Select on a ramp row opens Ramp detail; the outlook button opens
-/// Beach outlook; Back closes a surface and restores focus.
+/// Siri Remote navigation of the camera, ramp list and detail surfaces.
 final class BeachRampTVUITests: XCTestCase {
 
     private var app: XCUIApplication!
@@ -23,7 +17,7 @@ final class BeachRampTVUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-        // Initial focus lands on the cam strip once the roster loads.
+        // The camera button is ready once the roster loads.
         XCTAssertTrue(
             focusedElement(withPrefix: "camStrip.").waitForExistence(timeout: 20),
             "initial focus should land on the cam strip"
@@ -43,10 +37,33 @@ final class BeachRampTVUITests: XCTestCase {
     private var focusedID: String { focusedButton.identifier }
 
     @MainActor
+    func testFramingTogglePersistsWithoutChangingCamera() throws {
+        let camera = focusedID
+        let before = focusedButton.label
+        remote.press(.select)
+        let changed = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label != %@", camera, before)).firstMatch
+        XCTAssertTrue(changed.waitForExistence(timeout: 4))
+        let newLabel = focusedButton.label
+        XCTAssertEqual(focusedID, camera)
+        remote.press(.down)
+        XCTAssertTrue(app.buttons["rampsHeader"].waitForExistence(timeout: 4))
+        remote.press(.up)
+        XCTAssertTrue(changed.waitForExistence(timeout: 4))
+        XCTAssertEqual(focusedButton.label, newLabel)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(changed.waitForExistence(timeout: 20))
+        XCTAssertEqual(focusedButton.label, newLabel)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", camera, before))
+            .firstMatch.waitForExistence(timeout: 4))
+    }
+
+    @MainActor
     func testLeftRightSwitchesCam() throws {
         let before = focusedID
         remote.press(.right)
-        // Focus moved to a different cam; the strip switch is focus-driven.
+        // The control keeps focus and identifies the selected camera.
         XCTAssertTrue(focusedID.hasPrefix("camStrip."), "focus stays on the strip (got \(focusedID))")
         XCTAssertNotEqual(focusedID, before, "Right should move to the next cam")
 
@@ -58,11 +75,7 @@ final class BeachRampTVUITests: XCTestCase {
                       "the focused cam should become the watched cam")
     }
 
-    /// The idle reset must not change the channel. Focus doubles as the cam
-    /// selector on this board, so clearing focus at the reset let tvOS re-seed
-    /// it onto the strip's first chip, and the picture silently snapped back to
-    /// the roster's first camera ten minutes into watching a different beach.
-    /// Launches with a 3s idle window; tick() evaluates it on its 30s timer.
+    /// Exercise a complete 30-second board tick after the idle deadline.
     @MainActor
     func testIdleKeepsTheWatchedCam() throws {
         app.terminate()
@@ -81,8 +94,9 @@ final class BeachRampTVUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(watched.waitForExistence(timeout: 3), "\(chosen) should be watched")
 
-        // One full tick past the shortened window, with no remote input.
-        Thread.sleep(forTimeInterval: 40)
+        remote.press(.down)
+        XCTAssertTrue(app.buttons["rampsHeader"].waitForExistence(timeout: 4))
+        XCTAssertTrue(focusedElement(withPrefix: "camStrip.").waitForExistence(timeout: 40))
         XCTAssertTrue(
             watched.exists,
             "\(chosen) should still be the watched cam after the idle reset"
@@ -90,7 +104,7 @@ final class BeachRampTVUITests: XCTestCase {
     }
 
     @MainActor
-    func testDownWalksIntoTheLedger() throws {
+    func testDownOpensRamps() throws {
         remote.press(.down)
         XCTAssertTrue(
             focusedID == "rampsHeader" || focusedID.hasPrefix("rampRow."),
@@ -110,11 +124,16 @@ final class BeachRampTVUITests: XCTestCase {
     }
 
     @MainActor
-    func testRampRowStaysBoxLocalOnRight() throws {
+    func testHorizontalNavigationStaysWithinRampList() throws {
         focusFirstRampRow()
         let before = focusedID
+        let city = app.buttons["rampsHeader"].value as? String
         remote.press(.right)
-        XCTAssertEqual(focusedID, before, "Right on a ramp row is inert — box-local rule")
+        XCTAssertTrue(focusedID.hasPrefix("rampRow."))
+        XCTAssertNotEqual(focusedID, before, "Right should reach the second column")
+        XCTAssertEqual(app.buttons["rampsHeader"].value as? String, city)
+        remote.press(.left)
+        XCTAssertEqual(focusedID, before, "Left returns to the same ramp")
     }
 
     @MainActor

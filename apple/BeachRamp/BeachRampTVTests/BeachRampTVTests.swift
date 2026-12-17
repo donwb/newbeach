@@ -95,3 +95,23 @@ struct TVSkyVeilTests {
 private extension Int {
     var asUnit: Double { Double(self) / 255 }
 }
+
+struct TVBoardTests {
+    @Test func framingRetainsCameraAspectRatio() {
+        let wide = TVMetrics.Framing.wide
+        let zoom = wide.next
+        #expect(wide.sourceWidth == 1920)
+        #expect(wide.sourceHeight - wide.height == 65)
+        #expect(zoom.height == 540)
+        #expect(zoom.sourceWidth == 2560)
+        #expect(zoom.sourceHeight == zoom.height)
+        #expect(zoom.next == wide)
+    }
+
+    @Test func surfTypographyPreservesServerCopy() {
+        for line in ["Flat.", "Flat. Bring the log. Leave the ego.", "No surf read right now"] {
+            let model = TVSurfBoxModel(line: line, period: nil, risk: nil, detail: "")
+            #expect([model.headline, model.aside].compactMap { $0 }.joined(separator: " ") == line)
+        }
+    }
+}

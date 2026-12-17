@@ -1,101 +1,85 @@
 import SwiftUI
 import BeachStatus
 
-/// Shared column layout for the ledger's three-column rows, so the header
-/// labels and the rows can never drift apart.
-enum RampRowLayout {
-    static let name: CGFloat = 320
-    static let now: CGFloat = 215
-    static let gap: CGFloat = 20
-}
-
-/// The ramps box: a city-titled ledger sized for five rows that scrolls for
-/// the rest (Daytona's twelve), windowed by index rather than a ScrollView —
-/// deterministic focus, trivial scroll-thumb math, and the overflow count
-/// lives in the box header ("12 · 7 below") so a shut ramp is never silently
-/// below the fold (closures sort to the top upstream).
-///
-/// Focus here is walked manually via onMoveCommand on the header and every
-/// row: Left/Right on the header cycles the city, Left/Right on a row is
-/// deliberately inert (box-local rule), and Up/Down at the window edges
-/// shift the window while keeping focus on the edge row.
-///
-/// The box stays on the ledger around the clock — overnight the rows read
-/// Closed with the server's reopen copy, so a ramp is always one Down press
-/// away (the roll-up that replaced the list at night was unreachable).
+/// The city picker and two column, top-to-bottom ramp list. Keep the
+/// picture's framing even for an eight-ramp city. Additional pages handle
+/// changes to the county roster without making any ramp unreachable.
 struct RampsBox: View {
-    static let visibleRows = 5
-
+    static let pageSize = 8
     let city: String
     let rows: [TVRampRowModel]
-    @Binding var topIndex: Int
+    let verdict: TVVerdictModel
+    let zoom: Bool
+    @Binding var page: Int
     let focus: FocusState<RootFocus?>.Binding
-    /// The cam the header's Up press should land on.
-    let upTargetCamID: String?
     let onCycleCity: (Int) -> Void
     let onSelect: (TVRampRowModel) -> Void
-    let onActivity: () -> Void
+    let onReturn: () -> Void
 
-    private var clampedTop: Int {
-        max(0, min(topIndex, max(0, rows.count - Self.visibleRows)))
+    private var start: Int { page * Self.pageSize }
+    private var visible: ArraySlice<TVRampRowModel> {
+        rows.dropFirst(start).prefix(Self.pageSize)
     }
 
-    private var visible: [(offset: Int, row: TVRampRowModel)] {
-        let top = clampedTop
-        let slice = rows[top..<min(rows.count, top + Self.visibleRows)]
-        return slice.enumerated().map { ($0.offset, $0.element) }
-    }
-
-    private var belowCount: Int {
-        max(0, rows.count - clampedTop - Self.visibleRows)
+    private var prediction: String? {
+        guard case .ramp(let id) = focus.wrappedValue,
+              let row = rows.first(where: { $0.id == id }),
+              let prediction = row.nextLabel else { return nil }
+        return "\(row.name) · \(prediction)"
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: zoom ? 7 : 17) {
             header
-                .padding(.bottom, 8)
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    columnHeads
-                    ForEach(visible, id: \.row.id) { item in
-                        rampRow(item.row, visibleIndex: item.offset)
+            Text(verdict.headline)
+                .tv(zoom ? 42 : 52, .extraBold, tracking: -0.025)
+            Group {
+                if let prediction {
+                    Text(prediction).tv(29).minimumScaleFactor(0.75)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        if let aside = verdict.aside {
+                            Text("\(verdict.detail)  ·  \(aside)").tv(29).fixedSize()
+                        }
+                        Text(verdict.detail).tv(29).minimumScaleFactor(0.75)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if rows.count > Self.visibleRows {
-                    scrollTrack
                 }
             }
-            .clipped()
+            .foregroundStyle(TVInk.typeMuted)
+            HStack(alignment: .top, spacing: 72) {
+                let split = (visible.count + 1) / 2
+                column(visible.prefix(split))
+                column(visible.dropFirst(split))
+            }
+            Spacer(minLength: 0)
         }
-        .focusSection()
+        .lineLimit(1)
+        .foregroundStyle(TVInk.type)
+        .padding(.horizontal, TVMetrics.sidePad)
+        .padding(.top, zoom ? 16 : 32)
+        .onChange(of: rows.map(\.id)) {
+            if case .ramp(let id) = focus.wrappedValue,
+               let index = rows.firstIndex(where: { $0.id == id }) {
+                page = index / Self.pageSize
+            } else {
+                page = 0
+                focus.wrappedValue = .rampsHeader
+            }
+        }
     }
 
-    // MARK: - Header
-
-    private var headerFocused: Bool { focus.wrappedValue == .rampsHeader }
-
     private var header: some View {
-        Button {
-            onCycleCity(1)
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text("Ramps").tvLabel()
-                Text("‹").tv(26).foregroundStyle(chevronColor)
-                Text(city)
-                    .tv(30, .extraBold, tracking: -0.02)
-                    .foregroundStyle(TVInk.type)
-                    .padding(.bottom, headerFocused ? 2 : 0)
-                    .overlay(alignment: .bottom) {
-                        if headerFocused {
-                            Rectangle().fill(TVInk.sand).frame(height: 4)
-                        }
-                    }
-                Text("›").tv(26).foregroundStyle(chevronColor)
-                if belowCount > 0 {
-                    Text("\(rows.count) · \(belowCount) below").tvLabel()
+        Button { onCycleCity(1) } label: {
+            HStack {
+                Text("Beach driving").tvLabel(24, color: TVInk.typeMuted)
+                if rows.count > Self.pageSize {
+                    Text("\(start + 1)–\(start + visible.count) of \(rows.count)").tv(24)
                 }
-                Spacer(minLength: 0)
+                Spacer()
+                Text("‹    \(city)    ›").tv(36, .bold).foregroundStyle(TVInk.sand)
+                    .underline(focus.wrappedValue == .rampsHeader)
+                Spacer()
+                Text("Back to surf ↑").tv(30, .bold).foregroundStyle(TVInk.sand)
             }
         }
         .buttonStyle(BareButtonStyle())
@@ -106,185 +90,55 @@ struct RampsBox: View {
             switch direction {
             case .left: onCycleCity(-1)
             case .right: onCycleCity(1)
-            case .up:
-                if let upTargetCamID { focus.wrappedValue = .cam(upTargetCamID) }
-            case .down:
-                if let first = visible.first { focus.wrappedValue = .ramp(first.row.id) }
+            case .up: onReturn()
+            case .down: move(to: start)
             @unknown default: break
             }
-            onActivity()
         }
     }
 
-    private var chevronColor: Color {
-        headerFocused ? TVInk.sand : TVInk.inactive
-    }
-
-    // MARK: - Rows
-
-    private var columnHeads: some View {
-        HStack(spacing: RampRowLayout.gap) {
-            Text("Name").tvLabel()
-                .frame(width: RampRowLayout.name, alignment: .leading)
-            Text("Now").tvLabel()
-                .frame(width: RampRowLayout.now, alignment: .leading)
-            Text("Ramp prediction").tvLabel()
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.bottom, 8)
-    }
-
-    private func rampRow(_ row: TVRampRowModel, visibleIndex: Int) -> some View {
-        let isFocused = focus.wrappedValue == .ramp(row.id)
-        return Button {
-            onSelect(row)
-        } label: {
-            HStack(spacing: RampRowLayout.gap) {
-                Text(row.name)
-                    .tv(32, .semiBold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(TVInk.type)
-                    .frame(width: RampRowLayout.name, alignment: .leading)
-                Text(row.nowLabel)
-                    .tv(26, row.isClosed ? .bold : .semiBold)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(row.isClosed ? TVInk.closed : TVInk.type)
-                    .frame(width: RampRowLayout.now, alignment: .leading)
-                Text(row.nextLabel ?? "—")
-                    .tv(26)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .foregroundStyle(TVInk.typeDim)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 7)
-            .padding(.leading, 14)
-            .overlay(alignment: .leading) {
-                if isFocused {
-                    Rectangle().fill(TVInk.sand).frame(width: 6)
+    private func column(_ items: ArraySlice<TVRampRowModel>) -> some View {
+        VStack(spacing: 0) {
+            ForEach(items) { row in
+                let focused = focus.wrappedValue == .ramp(row.id)
+                Button { onSelect(row) } label: {
+                    HStack(spacing: 16) {
+                        Text(row.name).tv(zoom ? 28 : 31, .semiBold)
+                        Spacer(minLength: 0)
+                        Text(row.nowLabel).tv(28, .bold)
+                            .foregroundStyle(row.isClosed ? TVInk.closureText : TVInk.type)
+                    }
+                    .minimumScaleFactor(0.72)
+                    .padding(.horizontal, 14)
+                    .frame(height: zoom ? 54 : 76)
+                    .background(focused ? TVInk.track : Color.clear)
+                    .overlay(alignment: .leading) {
+                        if focused { Rectangle().fill(TVInk.sand).frame(width: 6) }
+                    }
+                    .overlay(alignment: .top) { Rectangle().fill(TVInk.rule).frame(height: 2) }
+                }
+                .buttonStyle(BareButtonStyle())
+                .focused(focus, equals: .ramp(row.id))
+                .accessibilityIdentifier("rampRow.\(row.id)")
+                .onMoveCommand { direction in
+                    guard let i = rows.firstIndex(where: { $0.id == row.id }) else { return }
+                    if direction == .up { move(to: i - 1) }
+                    if direction == .down { move(to: i + 1) }
                 }
             }
-            .background(Rectangle().fill(TVInk.type.opacity(isFocused ? 0.08 : 0)))
-            .overlay(alignment: .top) {
-                Rectangle().fill(TVInk.ruleHair).frame(height: 1)
-            }
         }
-        .buttonStyle(BareButtonStyle())
-        .focused(focus, equals: .ramp(row.id))
-        .accessibilityIdentifier("rampRow.\(row.id)")
-        .onMoveCommand { direction in
-            move(direction, from: visibleIndex)
-            onActivity()
-        }
+        .frame(maxWidth: .infinity)
     }
 
-    /// The manual walk. Left/Right are inert on rows by design; Up/Down at
-    /// the window edges shift the window and keep focus on the edge row —
-    /// deferred a runloop so the newly-windowed row exists before focus
-    /// lands on it.
-    private func move(_ direction: MoveCommandDirection, from visibleIndex: Int) {
-        let top = clampedTop
-        switch direction {
-        case .up:
-            if visibleIndex > 0 {
-                focus.wrappedValue = .ramp(rows[top + visibleIndex - 1].id)
-            } else if top > 0 {
-                topIndex = top - 1
-                let target = rows[top - 1].id
-                DispatchQueue.main.async { focus.wrappedValue = .ramp(target) }
-            } else {
-                focus.wrappedValue = .rampsHeader
-            }
-        case .down:
-            let absolute = top + visibleIndex
-            if visibleIndex < Self.visibleRows - 1, absolute + 1 < rows.count {
-                focus.wrappedValue = .ramp(rows[absolute + 1].id)
-            } else if absolute + 1 < rows.count {
-                topIndex = top + 1
-                let target = rows[absolute + 1].id
-                DispatchQueue.main.async { focus.wrappedValue = .ramp(target) }
-            }
-        case .left, .right:
-            break
-        @unknown default:
-            break
+    private func move(to index: Int) {
+        if index < 0 { focus.wrappedValue = .rampsHeader; return }
+        guard rows.indices.contains(index) else { return }
+        let target = RootFocus.ramp(rows[index].id)
+        if visible.indices.contains(index) {
+            focus.wrappedValue = target
+        } else {
+            page = index / Self.pageSize
+            DispatchQueue.main.async { focus.wrappedValue = target }
         }
     }
-
-    // MARK: - Scroll track
-
-    private var scrollTrack: some View {
-        GeometryReader { geo in
-            let thumbHeight = geo.size.height * CGFloat(Self.visibleRows) / CGFloat(rows.count)
-            let travel = geo.size.height - thumbHeight
-            let denominator = CGFloat(max(1, rows.count - Self.visibleRows))
-            let offset = travel * CGFloat(clampedTop) / denominator
-            ZStack(alignment: .top) {
-                Rectangle().fill(TVInk.track)
-                Rectangle()
-                    .fill(TVInk.sand)
-                    .frame(height: thumbHeight)
-                    .offset(y: offset)
-            }
-        }
-        .frame(width: 6)
-        .padding(.leading, 28)
-        .animation(.easeOut(duration: 0.2), value: clampedTop)
-    }
 }
-
-#if DEBUG
-#Preview("Five rows", traits: .fixedLayout(width: 990, height: 420)) {
-    @Previewable @FocusState var focus: RootFocus?
-    @Previewable @State var top = 0
-    RampsBox(
-        city: "New Smyrna Beach",
-        rows: PreviewFixtures.nsbRows,
-        topIndex: $top,
-        focus: $focus,
-        upTargetCamID: "nsb",
-        onCycleCity: { _ in },
-        onSelect: { _ in },
-        onActivity: {}
-    )
-    .padding(40)
-    .background(TVSky.previewNoon)
-}
-
-#Preview("Twelve rows, windowed", traits: .fixedLayout(width: 990, height: 420)) {
-    @Previewable @FocusState var focus: RootFocus?
-    @Previewable @State var top = 0
-    RampsBox(
-        city: "Daytona Beach",
-        rows: PreviewFixtures.daytonaRows,
-        topIndex: $top,
-        focus: $focus,
-        upTargetCamID: "nsb",
-        onCycleCity: { _ in },
-        onSelect: { _ in },
-        onActivity: {}
-    )
-    .padding(40)
-    .background(TVSky.previewNoon)
-}
-
-#Preview("Overnight", traits: .fixedLayout(width: 990, height: 420)) {
-    @Previewable @FocusState var focus: RootFocus?
-    @Previewable @State var top = 0
-    RampsBox(
-        city: "New Smyrna Beach",
-        rows: PreviewFixtures.overnightRows,
-        topIndex: $top,
-        focus: $focus,
-        upTargetCamID: "nsb",
-        onCycleCity: { _ in },
-        onSelect: { _ in },
-        onActivity: {}
-    )
-    .padding(40)
-    .background(TVSky.previewNight)
-}
-#endif

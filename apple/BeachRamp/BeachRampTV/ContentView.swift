@@ -8,30 +8,32 @@
 import SwiftUI
 import BeachStatus
 
-/// The video-first board (2026-08-20 handoff). The panorama is the app: a
-/// fixed 1920×340 band that is never cropped further, never covered, never
-/// moved. Under it, the information ledger; over neither, ever, anything.
-/// Two rules carry the design: a pull surface (Beach outlook, Ramp detail)
-/// replaces the ledger and never the picture, and red means closed and
-/// nothing else — focus, selection and the all-open verdict are dry sand.
-/// The ground behind it all is the shared sixteen-phase SkyPalette at full
-/// brightness — the evolving sky Don asked back — with TVSky's ink veils
-/// over the header and ledger keeping type legible on the pale day phases;
-/// there is no mode toggle any more.
+/// A single player stays mounted while the remote changes the framing or
+/// swaps conditions for ramp access, the forecast, or Ask.
 struct ContentView: View {
     @State private var viewModel = TVViewModel()
     @FocusState private var focus: RootFocus?
-    /// The open pull surface. Replaces the cam strip + ledger only.
+    /// A detailed view on top of the current navigation panel.
     @State private var activeSurface: TVSurface?
     /// Where focus was when a surface opened — restored on close.
     @State private var focusBeforeSurface: RootFocus?
-    /// First visible row of the windowed ramp list.
-    @State private var rampTopIndex = 0
+    private enum Panel { case surf, tools, ramps }
+    @State private var panel: Panel = .surf
+    @State private var rampPage = 0
+    @State private var showingChannels = false
+    @State private var channelDismissal: Task<Void, Never>?
+    @AppStorage("tv.cameraFraming") private var framing: TVMetrics.Framing = .wide
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var displayFraming: TVMetrics.Framing {
+        activeSurface == nil ? framing : .wide
+    }
+
     /// Bumped when the verdict headline changes in place — the bar flashes
     /// once. A status change never opens a surface or steals focus.
     @State private var verdictFlashToken = 0
     /// Last remote interaction we can observe — drives the 10-minute idle
-    /// reset (surfaces close, focus clears, the ledger stays).
+    /// reset back to the same camera and framing.
     @State private var lastRemoteActivity = Date()
     @State private var currentTime = ""
     /// The board clock, refreshed by tick() — passed down wherever a view
@@ -61,6 +63,7 @@ struct ContentView: View {
     /// --surface-ramp-detail[=ACCESS_ID] / --surface-chat[=ACCESS_ID] open a
     /// pull surface once data has loaded; --ask-preview opens Ask with a
     /// canned answer (no model call); --chat-key <k> seeds the chat key; --sky-minutes N renders at that wall-clock minute;
+    /// --surface-ramps[=City] opens the city picker and ramp list.
     /// --simulate-stale backdates the last refresh.
     private static let launchArgs = ProcessInfo.processInfo.arguments
     private static let skyMinutesOverride: Int? = launchArgs
@@ -134,23 +137,11 @@ struct ContentView: View {
             if let url = Self.streamOverride { viewModel.videoStreamURL = url }
             #endif
         }
-        .onChange(of: focus) { _, target in
-            noteActivity()
-            // Channel-flip feel: moving focus across the cam strip switches
-            // the active stream live. selectCamera no-ops on same id or an
-            // unresolved URL.
-            if case .cam(let id) = target { viewModel.selectCamera(id) }
-        }
-        .onChange(of: viewModel.selectedCameraID) { _, id in
-            // Initial focus: the cam strip, once the roster names a cam.
-            // After that, focus on the strip follows the channel when the
-            // dark watch changes it, so the next flip starts from the cam
-            // on screen. Focus elsewhere (a surface) is left alone.
-            guard let id else { return }
-            switch focus {
-            case nil, .cam: focus = .cam(id)
-            default: break
-            }
+        .onChange(of: focus) { _, _ in noteActivity() }
+        .onDisappear {
+            channelDismissal?.cancel()
+            timeTimer?.invalidate()
+            viewModel.stopAutoRefresh()
         }
         .onChange(of: verdictModel.headline) { old, new in
             if old != new { verdictFlashToken &+= 1 }
@@ -162,17 +153,32 @@ struct ContentView: View {
     private var boardContent: some View {
         VStack(spacing: 0) {
             HeaderBand(
+                camera: viewModel.selectedCamera,
+                mode: CamMode.of(viewModel.selectedCamera, stillDead: viewModel.camStill.isDark),
+                framing: framing,
                 weatherCells: weatherCells,
                 time: currentTime,
                 staleMinutes: staleMinutes,
+                toolsOpen: panel == .tools && activeSurface == nil,
+                cameraEnabled: panel == .surf && activeSurface == nil,
                 surfaceOpen: activeSurface != nil,
                 focus: $focus,
+                onToggle: toggleFraming,
+                onMove: moveCamera,
                 onOpenOutlook: { openSurface(.outlook) },
-                onOpenAsk: { openSurface(.chat(focusedRamp)) }
+                onOpenAsk: { openSurface(.chat(focusedRamp)) },
+                onReturn: returnToSurf
             )
             .background(TVSky.headerVeil)
+            .overlay {
+                if showingChannels && panel == .surf {
+                    CamStrip(cameras: viewModel.cameras, selectedID: viewModel.selectedCamera?.id,
+                             selectedStillDark: viewModel.camStill.isDark)
+                }
+            }
 
             PictureBand(
+                framing: displayFraming,
                 streamURL: viewModel.videoStreamURL,
                 rebuildToken: viewModel.videoStreamGeneration,
                 isPlaying: $viewModel.isVideoPlaying,
@@ -188,8 +194,8 @@ struct ContentView: View {
         .ignoresSafeArea()
     }
 
-    /// The swappable 630pt: cam strip + ledger at rest, a pull surface when
-    /// one is open. The header and the picture above do not move a pixel.
+    /// Detailed surfaces need the full lower area. Only the temporary
+    /// framing changes while one is open. The stored preference is untouched.
     @ViewBuilder private var bottomArea: some View {
         switch activeSurface {
         case .outlook:
@@ -215,36 +221,68 @@ struct ContentView: View {
                 ChatSurface(session: viewModel.chat, focus: $focus)
             }
         case nil:
-            VStack(spacing: 0) {
-                CamStrip(
-                    cameras: viewModel.cameras,
-                    selectedID: viewModel.selectedCameraID,
-                    selectedStillDark: viewModel.camStill.isDark,
-                    focus: $focus
-                )
-                LedgerView(
-                    verdict: verdictModel,
-                    flashToken: verdictFlashToken,
-                    tideChart: viewModel.tideChart,
-                    now: boardNow,
-                    city: viewModel.currentCity,
-                    rows: rampRows,
-                    topIndex: $rampTopIndex,
-                    surf: surfBox,
-                    weekend: weekendSlots,
-                    focus: $focus,
-                    upTargetCamID: viewModel.selectedCamera?.id,
+            if panel == .ramps {
+                RampsBox(
+                    city: viewModel.currentCity, rows: rampRows, verdict: verdictModel,
+                    zoom: framing == .zoom, page: $rampPage, focus: $focus,
                     onCycleCity: cycleCity,
                     onSelect: { row in
                         if let ramp = viewModel.sortedLedgerRamps.first(where: { $0.accessID == row.id }) {
                             openSurface(.rampDetail(ramp))
                         }
                     },
-                    onActivity: noteActivity
+                    onReturn: returnToSurf
+                )
+            } else {
+                LedgerView(
+                    framing: framing, verdict: verdictModel, flashToken: verdictFlashToken,
+                    tideChart: viewModel.tideChart, tide: viewModel.tideInfo, now: boardNow,
+                    city: viewModel.currentCity, surf: surfBox, closure: closureSummary
                 )
             }
-            .transition(.opacity)
         }
+    }
+
+    private func toggleFraming() {
+        noteActivity()
+        showingChannels = false
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) {
+            framing = framing.next
+        }
+    }
+
+    private func moveCamera(_ direction: MoveCommandDirection) {
+        guard activeSurface == nil, panel == .surf else { return }
+        noteActivity()
+        showingChannels = false
+        switch direction {
+        case .left, .right:
+            let cameras = viewModel.cameras
+            guard let index = cameras.firstIndex(where: { $0.id == viewModel.selectedCamera?.id }) else { return }
+            let offset = direction == .right ? 1 : -1
+            viewModel.selectCamera(cameras[(index + offset + cameras.count) % cameras.count].id)
+            channelDismissal?.cancel()
+            showingChannels = true
+            channelDismissal = Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(2.6)) } catch { return }
+                withAnimation(.easeOut(duration: 0.16)) { showingChannels = false }
+            }
+        case .up:
+            panel = .tools
+            DispatchQueue.main.async { focus = .outlookButton }
+        case .down:
+            rampPage = 0
+            panel = .ramps
+            DispatchQueue.main.async { focus = .rampsHeader }
+        @unknown default: break
+        }
+    }
+
+    private func returnToSurf() {
+        noteActivity()
+        panel = .surf
+        showingChannels = false
+        DispatchQueue.main.async { focus = .camera }
     }
 
     // MARK: - Surfaces
@@ -297,25 +335,30 @@ struct ContentView: View {
                 focus = .rampsHeader
                 return
             }
-            focus = stashed ?? viewModel.selectedCamera.map { .cam($0.id) }
+            focus = stashed ?? .camera
         }
     }
 
-    /// Menu with a surface open closes it; at rest it is unhandled, so the
-    /// system exits to the Home screen.
     private var menuAction: (() -> Void)? {
-        activeSurface == nil ? nil : { closeSurface() }
+        if activeSurface != nil { return closeSurface }
+        if panel != .surf { return returnToSurf }
+        return nil
     }
 
     private var visibleRowIDs: [String] {
-        let rows = rampRows
-        let top = max(0, min(rampTopIndex, max(0, rows.count - RampsBox.visibleRows)))
-        return rows[top..<min(rows.count, top + RampsBox.visibleRows)].map(\.id)
+        rampRows.dropFirst(rampPage * RampsBox.pageSize).prefix(RampsBox.pageSize).map(\.id)
+    }
+
+    private var closureSummary: String? {
+        guard !viewModel.isStale, !viewModel.isOvernight, viewModel.closedCount == 1,
+              viewModel.currentCityVerdict?.state != "overnight",
+              let ramp = viewModel.sortedLedgerRamps.first(where: { $0.category == .closed }) else { return nil }
+        return "\(ramp.rampDisplayName) \(tvStatusWord(ramp.accessStatus).lowercased())"
     }
 
     private func cycleCity(_ direction: Int) {
         if direction > 0 { viewModel.nextCity() } else { viewModel.previousCity() }
-        rampTopIndex = 0
+        rampPage = 0
     }
 
     private func noteActivity() {
@@ -386,41 +429,26 @@ struct ContentView: View {
             return TVRampRowModel(
                 id: ramp.accessID,
                 name: ramp.rampDisplayName,
-                nowLabel: overnight ? "Closed" : tvLedgerWord(ramp.accessStatus),
+                nowLabel: overnight ? "Closed" : tvStatusWord(ramp.accessStatus),
                 isClosed: overnight || ramp.category == .closed,
-                nextLabel: next
+                nextLabel: viewModel.isStale ? nil : next
             )
         }
     }
 
     private var weatherCells: [WeatherCell] {
-        var wind = "—"
-        if let current = viewModel.weather?.current {
-            let direction = current.windDirection ?? ""
-            let speed = current.windSpeed?.split(separator: " ").first.map(String.init) ?? ""
-            let joined = "\(direction) \(speed)".trimmingCharacters(in: .whitespaces)
-            if !joined.isEmpty { wind = joined }
-        }
-        // Sunrise/sunset lead the row, called out by glyph rather than word.
-        // "h:mm" with no meridiem — the symbols carry am/pm.
-        var cells: [WeatherCell] = []
-        let sun = solar.events(on: Date(), calendar: Self.easternCalendar)
-        if let sunrise = sun.sunrise {
-            cells.append(WeatherCell(label: "Sunrise", value: Self.sunClock(sunrise),
-                                     symbol: "sunrise.fill"))
-        }
-        if let sunset = sun.sunset {
-            cells.append(WeatherCell(label: "Sunset", value: Self.sunClock(sunset),
-                                     symbol: "sunset.fill"))
-        }
-        cells += [
-            WeatherCell(label: "Water",
-                        value: viewModel.tideInfo?.waterTempAvg.map { "\(Int($0))°" } ?? "—"),
-            WeatherCell(label: "Air",
-                        value: viewModel.weather?.current.temperatureF.map { "\(Int($0))°" } ?? "—"),
-            WeatherCell(label: "Wind", value: wind),
+        let period = viewModel.weather?.forecast.first
+        let wind = [period?.windDirection, period?.windSpeed].compactMap { $0 }
+            .joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: " to ", with: "–")
+        let sun = solar.events(on: boardNow, calendar: Self.easternCalendar)
+        return [
+            WeatherCell(label: "Water", value: viewModel.tideInfo?.waterTempAvg.map { "\(Int($0.rounded()))°" } ?? "—"),
+            WeatherCell(label: period?.isDaytime == false ? "Low" : "High",
+                        value: period.map { "\($0.temperature)°" } ?? "—"),
+            WeatherCell(label: "Wind forecast", value: wind.isEmpty ? "—" : wind),
+            WeatherCell(label: "Sunset", value: sun.sunset.map { Self.sunClock($0) } ?? "—"),
         ]
-        return cells
     }
 
     private static func sunClock(_ date: Date) -> String {
@@ -431,66 +459,22 @@ struct ContentView: View {
         return formatter.string(from: date)
     }
 
-    /// The surf block: the server's line and rip risk verbatim, buoy facts
-    /// under it. v1 has only the "Now" window — paging arrives with server
-    /// support for future windows.
     private var surfBox: TVSurfBoxModel {
         let context = viewModel.outlook?.surf
-        if let report = viewModel.outlook?.surfReport {
-            var parts: [String] = []
-            if let height = report.heightLabel, !height.isEmpty {
-                parts.append(height.prefix(1).uppercased() + height.dropFirst())
-            }
-            if let period = context?.dominantPeriodS {
-                parts.append("\(Int(period.rounded()))s")
-            }
-            if let rip = report.ripRisk {
-                parts.append("rip risk \(rip.lowercased())")
-            }
-            if let at = report.observedAt ?? context?.observedAt {
-                parts.append("buoy read \(agoText(at))")
-            }
-            return TVSurfBoxModel(
-                windowLabel: "Now",
-                headline: report.line,
-                detail: parts.isEmpty ? " " : parts.joined(separator: " · "),
-                hasRead: true
-            )
+        let report = viewModel.outlook?.surfReport
+        var details: [String] = []
+        if let height = context?.waveHeightFt {
+            details.append(String(format: "%.1f ft offshore", height))
         }
-        var detail = "Buoy is quiet — no recent report"
-        if let at = context?.observedAt {
-            detail = "Buoy last reported \(agoText(at))"
+        if let at = report?.observedAt ?? context?.observedAt {
+            details.append("Buoy read \(agoText(at))")
         }
-        return TVSurfBoxModel(windowLabel: "Now", headline: "No surf read right now",
-                              detail: detail, hasRead: false)
-    }
-
-    /// The two weekend slots: server copy, compacted for the card (the
-    /// best-window label is the server's own string).
-    private var weekendSlots: [TVWeekendSlot] {
-        guard let weekend = viewModel.weekend else { return [] }
-        var days = Array(weekend.weekendDays.prefix(2))
-        if days.isEmpty { days = Array(weekend.days.prefix(2)) }
-        let today = Self.todayDateLabel()
-        return days.map { day in
-            TVWeekendSlot(
-                id: day.date,
-                dayName: day.date == today ? "Today · \(day.weekday)" : day.weekday,
-                headline: day.bestWindow.map { "Best \($0.label)" } ?? day.headline,
-                metrics: slotMetrics(for: day)
-            )
-        }
-    }
-
-    private func slotMetrics(for day: WeekendDay) -> String {
-        var parts: [String] = []
-        if let high = day.highTempF { parts.append("\(Int(high.rounded()))°") }
-        if let risk = day.closureRiskLabel, !risk.isEmpty {
-            parts.append(risk.prefix(1).lowercased() + risk.dropFirst())
-        } else if let wind = day.windLabel, !wind.isEmpty {
-            parts.append(wind)
-        }
-        return parts.isEmpty ? " " : parts.joined(separator: " · ")
+        return TVSurfBoxModel(
+            line: report?.line ?? "No surf read right now",
+            period: context?.dominantPeriodS.map { Int($0.rounded()) },
+            risk: report?.ripRisk,
+            detail: details.joined(separator: " · ")
+        )
     }
 
     /// The outlook table rows. "Any time" / "No real window" are fixed
@@ -582,20 +566,12 @@ struct ContentView: View {
             sunRising = solar.isRising(at: now)
         }
 
-        // Idle: surfaces close and focus returns to the cam being watched;
-        // the ledger stays — there is no mode to fall back to any more.
-        //
-        // Focus parks on the watched camera rather than clearing, because on
-        // this board focus IS the channel selector (see onChange(of: focus)).
-        // Clearing it does not leave the board unfocused — tvOS re-seeds onto
-        // the first focusable view, the cam strip's first chip — so the flip
-        // fired for a camera nobody chose and the picture snapped back to the
-        // roster's first camera after ten idle minutes. selectCamera no-ops on
-        // an unchanged id, so parking here cannot move the stream. Same
-        // expression closeSurface() uses to restore focus.
-        if Date().timeIntervalSince(lastRemoteActivity) > idleWindow {
-            if activeSurface != nil { closeSurface() }
-            if focus != nil { focus = viewModel.selectedCamera.map { .cam($0.id) } }
+        // Leave the channel and framing alone when returning to the idle board.
+        if Date().timeIntervalSince(lastRemoteActivity) > idleWindow,
+           activeSurface != nil || panel != .surf {
+            activeSurface = nil
+            focusBeforeSurface = nil
+            returnToSurf()
         }
     }
 
@@ -604,6 +580,14 @@ struct ContentView: View {
     /// to exist). Tolerates a failed fetch — no data, no surface.
     private func applyLaunchSurface() {
         if let key = Self.chatKeyArg { viewModel.chat.saveKey(key) }
+        if let arg = Self.launchArgs.first(where: { $0.hasPrefix("--surface-ramps") }) {
+            if let name = arg.split(separator: "=").dropFirst().first,
+               let city = viewModel.cities.first(where: { $0 == String(name) }) {
+                viewModel.selectedCity = city
+            }
+            moveCamera(.down)
+            return
+        }
         if Self.surfaceOutlookArg {
             openSurface(.outlook)
             return

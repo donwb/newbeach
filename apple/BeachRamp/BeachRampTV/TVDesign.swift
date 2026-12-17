@@ -20,6 +20,7 @@ enum TVInk {
     /// CLOSED ONLY: closed status, closed timeline segments, the verdict bar
     /// when a ramp is shut, the worst closure risk in the outlook.
     static let closed = Color(boardHex: 0xEC3013)
+    static let closureText = Color(boardHex: 0xFF9179)
     /// Focus, scroll thumb, active-cam underline, outlook button, all-open
     /// verdict bar, today marker, detail kickers.
     static let sand = Color(boardHex: 0xF0DDB4)
@@ -49,9 +50,9 @@ enum TVInk {
 enum TVSky {
     /// Veil ink — the v3 board's panel-field hue.
     static let veilInk = Color(boardHex: 0x041A28)
-    static let headerVeilOpacity = 0.32
-    static let ledgerVeilTopOpacity = 0.42
-    static let ledgerVeilBottomOpacity = 0.62
+    static let headerVeilOpacity = 0.50
+    static let ledgerVeilTopOpacity = 0.68
+    static let ledgerVeilBottomOpacity = 0.78
 
     static var headerVeil: some View {
         veilInk.opacity(headerVeilOpacity)
@@ -77,16 +78,20 @@ enum TVSky {
 }
 
 enum TVMetrics {
-    static let header: CGFloat = 110
-    static let picture: CGFloat = 340
-    static let camStrip: CGFloat = 56
+    static let header: CGFloat = 122
     static let sidePad: CGFloat = 64
-    /// Ledger height = 1080 − header − picture − camStrip; the pull surfaces
-    /// take ledger + camStrip.
-    static let ledger: CGFloat = 574
-    static let surface: CGFloat = 630
-    /// Pull-surface cross-fade.
     static let surfaceTransition: TimeInterval = 0.24
+
+    /// A 1280×270 source. Wide trims the 65pt badge strip at the top.
+    /// Zoom keeps the full height and trims one eighth off each side.
+    enum Framing: String {
+        case wide, zoom
+        var height: CGFloat { self == .wide ? 340 : 540 }
+        var sourceWidth: CGFloat { self == .wide ? 1920 : 2560 }
+        var sourceHeight: CGFloat { sourceWidth * 270 / 1280 }
+        var next: Self { self == .wide ? .zoom : .wide }
+        var action: String { self == .wide ? "Zoom" : "Wide" }
+    }
 }
 
 extension Color {
@@ -133,18 +138,6 @@ func tvStatusWord(_ raw: String) -> String {
     case "OPEN - ENTRANCE ONLY": "Entrance only"
     case "CLOSING IN PROGRESS": "Closing"
     default: raw.titleCased
-    }
-}
-
-/// The ledger's Now column is narrow (`RampRowLayout.now`), so the long
-/// closure words get a compact form there; the detail surface's event log
-/// keeps `tvStatusWord`. "Closed — high tide" truncated to "Closed — hig…"
-/// on every tide closure (caught in the 2026-11-12 gallery reshoot).
-func tvLedgerWord(_ raw: String) -> String {
-    switch raw.uppercased().trimmingCharacters(in: .whitespaces) {
-    case "CLOSED FOR HIGH TIDE": "Closed — tide"
-    case "CLOSED - AT CAPACITY": "At capacity"
-    default: tvStatusWord(raw)
     }
 }
 
