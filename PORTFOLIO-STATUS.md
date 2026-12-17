@@ -35,7 +35,7 @@ dispatches:
 - **Cams depend on the home Mac Studio** (residential IP restreaming to the cams.donwb.com relay), which is a single point of failure. It has had sleep outages. Runbook: `docs/CAM-RELAY.md`.
 - **The county rotates YouTube broadcast IDs without notice.** Ormond Beach has rotated twice: fixed by migration 013 and back since 2026-09-16. Expect it to happen again.
 - **County GIS is an unstable upstream.** It renumbered every OBJECTID once (ff3a353 + migration 006), and that could recur. It also hangs: on 2026-12-14 queries timed out from 7:02pm ET (from prod and from a home IP alike), freezing ramp statuses.
-- **Water temperature comes from one gauge, Mayport (8720218), about 90 miles north.** Trident Pier (8721604) was dropped 2026-12-14 with its sensor dark since at least 2026-11-01. If Mayport goes dark too, the temperature disappears. A local alternative, untested: sea temperature from the Ponce Inlet buoy (41113), which needs a code change.
+- **Water temperature comes from one gauge, Mayport (8720218), about 90 miles north.** Trident Pier (8721604) was dropped 2026-12-14 with its sensor dark since at least 2026-11-01. If Mayport goes dark too, the temperature disappears. A local alternative, untested: sea temperature from the Cape Canaveral Nearshore buoy (41113), which needs a code change.
 - **Ask spends money per question** (`claude-opus-5` typed, `claude-sonnet-5` spoken; the common shapes cost nothing via the quick path). The only gate is the chat key, which only Don's devices hold. `chat.done` logs usage per request.
 - **The bundle ID is permanently frozen at `com.donwb.BeachRampTV`** for every platform. This was accepted deliberately and users never see it.
 

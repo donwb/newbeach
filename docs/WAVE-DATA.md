@@ -8,7 +8,7 @@ discovered NOAA blocks the app's own egress IP.*
 The tide-closure prediction model is wave-aware: the same tide peak closes
 ramps under a wind swell and passes quietly over a flat ocean, so training
 and serving both consume significant-wave-height data from NDBC buoy 41113
-(Ponce de Leon Inlet). Getting that data into the app turned out to require
+(Cape Canaveral Nearshore). Getting that data into the app turned out to require
 a non-obvious dependency: **in production, wave data flows through the
 beach-cam relay droplet.** The prediction feature now leans on camera
 infrastructure. If you are about to retire, rebuild, or "simplify" the
@@ -96,7 +96,7 @@ during the day = investigate.
 **Is the proxy up?**
 ```bash
 curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" \
-  "https://cams.donwb.com/erddap/tabledap/cwwcNDBCMet.json?station,time,wvht,dpd&station=%2241113%22&time%3E=$(date -u -v-6H +%Y-%m-%dT%H%%3A%M%%3A%SZ)"
+  "https://cams.donwb.com/erddap/tabledap/cwwcNDBCMet.json?station,time,WVHT,DPD&station=%2241113%22&time%3E=$(date -u -v-6H +%Y-%m-%dT%H%%3A%M%%3A%SZ)"
 ```
 Expect 200 well under 5 s.
 

@@ -158,15 +158,21 @@ func TestFetchArchiveMonth(t *testing.T) {
 
 	// NDBC hard-blocks datacenter IPs with 403s; the ERDDAP mirror must
 	// answer for every fetch path in that world.
-	erddapFixture := `{"table":{"columnNames":["station","time","wvht","dpd"],
+	erddapFixture := `{"table":{"columnNames":["station","time","WVHT","DPD"],
 		"columnTypes":["String","String","float","float"],
 		"rows":[["41113","2026-03-01T00:26:00Z",1.1,9.09],
 		        ["41113","2026-03-01T00:56:00Z",null,null],
+		        ["41113"],
 		        ["41113","2026-03-01T01:26:00Z",1.2,8.33]]}}`
 
 	blocked := func(t *testing.T) *NDBCClient {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(r.URL.Path, "/erddap/") {
+				// CoastWatch rejects the old lowercase field names with HTTP 400.
+				if !strings.HasPrefix(r.URL.RawQuery, "station,time,WVHT,DPD&") {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
 				w.Write([]byte(erddapFixture))
 				return
 			}

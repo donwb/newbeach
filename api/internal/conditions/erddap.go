@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/donwb/beach/api/internal/models"
@@ -26,7 +27,7 @@ const erddapBaseURL = "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/cwwcNDBC
 // fetchERDDAPWaves returns the station's wave observations in [start, end]
 // from the ERDDAP mirror, ascending, rows without wave height skipped.
 func (c *NDBCClient) fetchERDDAPWaves(ctx context.Context, start, end time.Time) ([]models.WaveSample, error) {
-	query := fmt.Sprintf(`station,time,wvht,dpd&station=%%22%s%%22&time%%3E=%s&time%%3C=%s`,
+	query := fmt.Sprintf(`station,time,WVHT,DPD&station=%%22%s%%22&time%%3E=%s&time%%3C=%s`,
 		c.stationID,
 		url.QueryEscape(start.UTC().Format(time.RFC3339)),
 		url.QueryEscape(end.UTC().Format(time.RFC3339)))
@@ -64,7 +65,7 @@ func (c *NDBCClient) fetchERDDAPWaves(ctx context.Context, start, end time.Time)
 
 	col := map[string]int{}
 	for i, name := range payload.Table.ColumnNames {
-		col[name] = i
+		col[strings.ToLower(name)] = i
 	}
 	timeIdx, timeOK := col["time"]
 	wvhtIdx, wvhtOK := col["wvht"]
@@ -75,6 +76,9 @@ func (c *NDBCClient) fetchERDDAPWaves(ctx context.Context, start, end time.Time)
 
 	var samples []models.WaveSample
 	for _, row := range payload.Table.Rows {
+		if len(row) != len(payload.Table.ColumnNames) {
+			continue
+		}
 		var ts string
 		if err := json.Unmarshal(row[timeIdx], &ts); err != nil {
 			continue

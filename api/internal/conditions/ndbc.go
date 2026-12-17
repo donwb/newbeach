@@ -39,7 +39,7 @@ type WaveObservation struct {
 
 // NDBCClient fetches observations from an NDBC buoy's free text feeds: the
 // realtime2 file (last ~45 days, newest-first) and the stdmet monthly/yearly
-// archives. Default station 41113 is the Ponce de Leon Inlet wave buoy.
+// archives. Default station 41113 is the Cape Canaveral Nearshore wave buoy.
 type NDBCClient struct {
 	httpClient *http.Client
 	stationID  string

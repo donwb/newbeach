@@ -105,7 +105,7 @@ func main() {
 
 	ndbcStation := os.Getenv("NDBC_STATION")
 	if ndbcStation == "" {
-		ndbcStation = "41113" // Ponce de Leon Inlet wave buoy
+		ndbcStation = "41113" // Cape Canaveral Nearshore wave buoy
 	}
 
 	conditionsInterval := 30 * time.Minute
