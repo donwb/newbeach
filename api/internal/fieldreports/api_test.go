@@ -141,8 +141,10 @@ func TestPhoneToStudio(t *testing.T) {
 	require.Equal(t, 2, deleted)
 	items, err := os.ReadDir(dir)
 	require.NoError(t, err)
-	require.Len(t, items, 1)
-	require.Equal(t, ".deleted", filepath.Ext(items[0].Name()))
+	require.Len(t, items, 2) // initial upload and the interrupted/resumed fixture
+	for _, item := range items {
+		require.Equal(t, ".deleted", filepath.Ext(item.Name()))
+	}
 }
 
 func TestVoiceLabels(t *testing.T) {

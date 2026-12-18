@@ -29,6 +29,12 @@ On the closed Duo, tap **Field reports** below the conditions strip and above th
 
 In build 54, tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
 
+## Video progress (after build 54)
+
+During a video transfer, Field Reports shows the bytes acknowledged by the Studio. With Live Activities enabled, a transfer started in the foreground also appears on the Lock Screen and in the Dynamic Island on supported phones. Tap it to return to the journal. The activity contains only the transfer phase and byte counts.
+
+After 35 seconds without an update the activity can show **Check upload**. A failed transfer shows **Upload paused**. Open the app with Tailscale connected to resume from the Studio’s saved offset. iOS can still suspend the transfer when the phone locks. Only a matching checksum earns **Video archived** and 100%.
+
 ## Deployment reference
 
 1. Confirm the deployment window with Don. A push to main triggers CI and a production deployment. Migration 016 adds two tables. With no `FIELD_REPORT_KEY` the routes and history recorder stay off. Keep conditions logging and the surf report enabled during the pilot.

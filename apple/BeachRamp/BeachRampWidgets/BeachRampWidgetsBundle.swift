@@ -15,6 +15,7 @@ struct BeachRampWidgetsBundle: WidgetBundle {
     // limited-availability wrapper.
     var body: some Widget {
         WidgetBundleBuilder.buildOptional(Self.chosen)
+        FieldUploadWidget()
     }
 
     private static var chosen: (any Widget & _LimitedAvailabilityWidgetMarker)? {

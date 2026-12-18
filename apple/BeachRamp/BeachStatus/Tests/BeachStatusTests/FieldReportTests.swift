@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import XCTest
 @testable import BeachStatus
 
@@ -23,7 +24,27 @@ private actor FakeFieldServer: FieldTransport {
     }
 }
 
+private actor ProgressLog {
+    var updates: [FieldUploadState] = []
+    func record(_ state: FieldUploadState) { updates.append(state) }
+    func reset() { updates = [] }
+}
+
 final class FieldReportTests: XCTestCase {
+    func testVerifiedPercentageAndPrivateState() throws {
+        let pending = FieldUploadState(.verifying, received: 100, total: 100)
+        XCTAssertEqual(pending.percent, 99)
+        XCTAssertEqual(FieldUploadState(.paused, received: 100, total: 100).percent, 99)
+        XCTAssertEqual(FieldUploadState(.uploading, received: 35_651_584, total: 152_487_823).percent, 23)
+        XCTAssertEqual(FieldUploadState(.preparing).percent, 0)
+        XCTAssertEqual(FieldUploadState(.archived, received: 100, total: 100).percent, 100)
+        let data = try JSONEncoder().encode(pending)
+        XCTAssertEqual(try JSONDecoder().decode(FieldUploadState.self, from: data), pending)
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(fields.keys), ["phase", "received", "total"])
+    }
+
+
     func testLocalRoundTrip() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let api = env["FIELD_TEST_URL"], let studio = env["FIELD_TEST_STUDIO"],
@@ -31,8 +52,11 @@ final class FieldReportTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let journal = FieldJournal(root: root)
+        let log = ProgressLog()
         let client = FieldClient(base: try XCTUnwrap(URL(string: api)), token: key,
-                                 archiveURL: try XCTUnwrap(URL(string: studio)), archiveKey: key + "-studio")
+                                 archiveURL: try XCTUnwrap(URL(string: studio)), archiveKey: key + "-studio") { _, update in
+            await log.record(update)
+        }
         try await client.check()
         let note = FieldReport(text: "Clean lines", source: .siri)
         try await journal.add(note)
@@ -41,6 +65,40 @@ final class FieldReportTests: XCTestCase {
         let video = FieldReport(text: "Knee high", source: .video)
         try await journal.add(video, clip: source)
         try await journal.sync(using: client)
+        let updates = await log.updates
+        XCTAssertEqual(updates.map(\.phase), [.preparing, .uploading, .uploading, .verifying, .archived])
+        let chunk = 2 * 1024 * 1024
+        XCTAssertEqual(updates.map(\.received), [0, 0, chunk, chunk, chunk + 257])
+        XCTAssertTrue(updates.dropLast().allSatisfy { $0.percent < 100 })
+        XCTAssertEqual(updates.last?.percent, 100)
+
+        // Simulate a previous run that reached the Studio but never got to finish.
+        let resumeID = UUID()
+        let data = try Data(contentsOf: source)
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        var req = URLRequest(url: try XCTUnwrap(URL(string: studio)).appendingPathComponent(resumeID.uuidString))
+        req.httpMethod = "PUT"
+        req.setValue("Bearer " + key + "-studio", forHTTPHeaderField: "Authorization")
+        req.setValue("0", forHTTPHeaderField: "Upload-Offset")
+        req.setValue(String(data.count), forHTTPHeaderField: "Upload-Length")
+        req.setValue(digest, forHTTPHeaderField: "Upload-SHA256")
+        req.httpBody = data.prefix(chunk)
+        let (_, response) = try await URLSession.shared.data(for: req)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        await log.reset()
+        try await client.archive(resumeID, movie: source)
+        let resumed = await log.updates
+        XCTAssertEqual(resumed.map(\.received), [0, chunk, chunk, data.count])
+        XCTAssertEqual(resumed.last?.phase, .archived)
+
+        // Same size, wrong digest. A full byte count must not claim success.
+        await log.reset()
+        try Data(repeating: 8, count: data.count).write(to: source)
+        do { try await client.archive(resumeID, movie: source); XCTFail() } catch {}
+        let mismatch = await log.updates
+        XCTAssertEqual(mismatch.map(\.phase), [.preparing, .verifying, .paused])
+        XCTAssertFalse(mismatch.contains { $0.percent == 100 })
+        try await client.eraseMovie(resumeID)
         let reports = try await journal.reports()
         XCTAssertEqual(reports.count, 2)
         XCTAssertTrue(reports.allSatisfy { !$0.pending && $0.evidence?.line == "Synthetic regional call" })
