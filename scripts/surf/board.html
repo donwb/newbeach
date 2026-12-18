@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Forecast accuracy · Beach Info</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f5f4ed;--ink:#112f38;--teal:#036c60;--muted:#52676c;--line:#d7ddd6;--foam:#a1eed4;--sun:#ffc074}
+body{background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1150px;margin:auto;padding:0 32px 40px}
+header,.row,nav,.brand,.legend,.group,.statline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand,.eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:760;text-transform:uppercase}
+.brand{color:var(--teal);gap:9px}.brand span{color:var(--muted);border-left:1px solid #aabdb7;padding-left:11px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.055em;line-height:1.12}
+h2{font-size:22px;letter-spacing:-.035em}h3{font-size:17px;letter-spacing:-.025em}
+.intro{margin:28px 0 20px}.intro p{margin-top:6px}
+small,.sub,summary{font-size:13px;color:var(--muted)}
+button,select{appearance:none;font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;font-size:13px;white-space:nowrap;font-weight:650}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #008986;outline-offset:2px}
+nav{display:inline-flex;gap:2px;background:#e4e8e1;border-radius:11px;padding:3px}
+button{padding:10px 15px;border-radius:8px}
+nav button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #002c3619}
+#reload{padding:5px 10px;font-size:17px;border:1px solid #c9d6cf}
+.panel{background:#fffef9;border:1px solid var(--line);padding:22px;border-radius:20px;min-width:0}
+.dark{color:white;background:#0c333c;border:0;padding:24px 28px}
+.dark small,.dark .sub,.dark summary{color:#c3d9d8}
+.dark .eyebrow{color:var(--foam)}
+.dark nav{background:#1b4952}
+.dark nav button[aria-pressed=true]{background:var(--foam)}
+.split{display:grid;grid-template-columns:28% minmax(0,1fr);gap:30px;align-items:center;margin:18px 0}
+#mae{font-size:60px;letter-spacing:-.06em;line-height:1.1;font-weight:670}
+.unit{font-size:21px;color:var(--foam)}
+#delta{margin-top:14px;font-size:16px;font-weight:650}
+#baseline{margin:4px 0 14px}
+#chart{height:194px;width:100%;cursor:crosshair;display:block;overflow:visible;touch-action:pan-y}
+.legend{font-size:12px;gap:16px}
+.legend span:before{content:"";display:inline-block;width:17px;border-top:3px solid var(--foam);vertical-align:middle;margin-right:6px}
+.legend span:last-child:before{border-color:var(--sun);border-top-style:dashed}
+#mode{display:flex;gap:3px;border-radius:9px;background:#1b4952;padding:3px}
+#mode button{padding:6px 11px;font-size:12px}
+#mode button[aria-pressed=true]{background:#e6f3ef;color:var(--ink)}
+#readout{font-size:13px;color:#d8e9e6;min-height:22px}
+#readout b{color:white}
+.foot{padding-top:14px;border-top:1px solid #31565e}
+summary{cursor:pointer;font-weight:630}
+details>p{max-width:78ch;font-size:14px;margin-top:8px}
+.tablewrap{max-height:320px;overflow:auto}
+table{font-size:13px;width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:8px 6px;border-bottom:1px solid #35616a}td:first-child,th:first-child{text-align:left}
+th{color:var(--foam);font-weight:550}td:first-child{white-space:nowrap}
+#sort{font-size:12px;padding:6px 9px;background:#1b4952}
+.bottom{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(284px,1fr);gap:18px;margin-top:18px;align-items:start}
+.statline{margin:19px 0;gap:20px}
+.statline>div+div{border-left:1px solid var(--line);padding-left:20px}
+.statline b{font-size:26px;letter-spacing:-.04em;display:block}
+.statline small{display:block}
+#log{margin:14px 0;max-height:510px;overflow:auto}
+article{border-top:1px solid var(--line);padding:14px 0 4px}
+article .row{padding:4px 0}
+article .label{font-weight:650}
+article .sub{margin-top:6px}
+.pill{font-size:12px;font-weight:650;padding:4px 9px;border-radius:6px;background:#ecece4;color:#476066}
+.pill.match{color:#036451;background:#d9f3e9}
+.pill.miss,.pill.late,.pill.error{color:#923916;background:#ffead7}
+#health{margin:12px 0}
+#health .row{border-top:1px solid var(--line);padding:10px 0;gap:4px;font-size:14px}
+.dot:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:#13866b}
+.dot.error:before,.dot.late:before{background:#cc4b18}
+.dot.pending:before{background:#a19b86}
+#health small{text-align:right}
+#warning{background:#fbe1c1;color:#7c380b;border-radius:12px;padding:12px 16px;margin-bottom:14px}
+footer{margin-top:20px}
+select{background:#e5ebe6;border-radius:9px;padding:9px 13px;appearance:auto}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ .bottom{grid-template-columns:1fr}.split{grid-template-columns:1fr;gap:18px}
+ .metrics{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;align-items:center}
+ #delta,#baseline{margin:0}#mae{font-size:46px}
+ .metrics>small{grid-column:1/-1}
+}
+@media(max-width:560px){
+ main{padding:0 12px 26px}header{padding:15px 0;gap:7px}
+ .intro{margin:21px 0 16px}.panel{padding:16px;border-radius:16px}
+ nav,button{flex:1}nav{min-width:100%}button{padding:10px 8px}
+ .dark h2{font-size:20px}#chart{height:162px}#readout{font-size:12px}
+ .statline{gap:12px}.statline>div+div{padding-left:12px}.statline small{font-size:11px}
+ .statline b{font-size:23px}#mae{font-size:40px}.metrics{gap:8px 13px}
+ #delta{font-size:14px}.bottom{gap:12px;margin-top:12px}
+ #reload{flex:none}td,th{font-size:11px;padding:7px 3px}td:first-child{white-space:normal}
+}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="32" height="20" viewBox="0 0 32 20" aria-hidden="true"><path d="M1 11Q8 12 13 5T29 5Q18 4 22 10T31 14M1 17H31" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>Beach Info <span>Private surf lab</span></div>
+<div class="group"><small id="asof"></small><button id="reload" aria-label="Refresh scorecard">↻</button></div>
+</header>
+<div class="row intro"><div><h1>Forecast accuracy</h1><p class="sub">New Smyrna Beach · As issued · Eastern time</p></div>
+<nav id="period" aria-label="History"></nav></div>
+<div id="warning" role="status" hidden></div>
+<section class="panel dark">
+<div class="row"><div><div class="eyebrow">Ponce Inlet · Buoy 41070</div><h2>How close was the wave forecast?</h2></div>
+<nav id="lead" aria-label="Forecast horizon"></nav></div>
+<div class="split">
+<div class="metrics">
+<div><small>Mean absolute error</small><div><span id="mae">—</span> <span class="unit">ft</span></div></div>
+<div><p id="delta"></p><p class="sub" id="baseline"></p></div>
+<small id="count"></small>
+</div>
+<div>
+<div class="row"><div class="legend"><span id="actualLabel">Buoy reading</span><span id="predLabel">Prediction</span></div>
+<div id="mode" role="group" aria-label="Chart view"></div></div>
+<small id="trendNote" hidden>Mean absolute error in feet over the last 24 graded calls, or all available so far. Lower is better.</small>
+<svg id="chart" role="img" aria-label="Predicted and measured significant wave height in feet by issue time"></svg>
+<p id="readout" aria-live="polite"></p>
+</div>
+</div>
+<details class="foot"><summary id="breakdown">Review individual forecasts</summary>
+<p class="sub">The baseline holds the last known buoy reading steady. Both errors use the same graded calls. A smaller error is better. Forecasts may share an observation, especially during setup. A few hours of data can’t establish a lasting advantage.</p>
+<div class="row" style="margin:14px 0 6px"><small>Wave heights in feet · ET</small><button id="sort"></button></div>
+<div class="tablewrap"><table><thead><tr><th>Issued</th><th>Last</th><th>Forecast</th><th>Buoy</th><th>Error</th></tr></thead><tbody id="table"></tbody></table></div>
+</details>
+</section>
+<div class="bottom">
+<section class="panel">
+<div class="row"><h2>Beach observations</h2>
+<select id="source" aria-label="Report source"><option value="all">All sources</option><option value="video">Video</option><option value="siri">Siri</option><option value="note">Notes</option></select></div>
+<div class="statline" id="summary"></div>
+<p class="sub">Regional calls compared with confirmed field labels.</p>
+<div id="log"></div>
+<details><summary>How field reports are graded</summary>
+<p>Size and surface are checked separately. A clean call accepts clean or glassy water. Unconfirmed and missing labels stay ungraded. The Flagler window is a relative ranking, so one visit alone can’t tell us if it was the day’s best time.</p>
+<p id="coverage"></p></details>
+</section>
+<section class="panel"><div class="row"><h2>Studio status</h2><span class="pill" id="status"></span></div>
+<div id="health"></div><small id="verified"></small></section>
+</div>
+<footer class="sub">Only forecasts issued before the observation count. Buoy height and breaking wave size are evaluated separately.</footer>
+</main>
+<script>
+const data=/*DATA*/null
+const el=id=>document.getElementById(id)
+function add(parent,tag,label,cls=""){
+ const n=document.createElement(tag)
+ n.textContent=label
+ n.className=cls
+ parent.append(n)
+ return n
+}
+const time=(t,withDate=true)=>new Date(t*1000).toLocaleString("en-US",{timeZone:"America/New_York",...(withDate?{month:"short",day:"numeric"}:{}),hour:"numeric",minute:"2-digit"})
+let days=7,horizon=3,worst=true,rows=[],points=[],selection=-1,trend=false
+const err=p=>Math.abs(p.actual-p.pred)
+const average=(arr,f)=>arr.reduce((s,p)=>s+f(p),0)/arr.length
+const fmt=n=>n.toFixed(2)
+function controls(id,items,current,update){
+ for(const [value,label] of items){
+  const b=add(el(id),"button",label)
+  b.setAttribute("aria-pressed",current===value)
+  b.onclick=()=>{
+   for(const c of el(id).children)c.setAttribute("aria-pressed",c===b)
+   update(value)
+   render()
+  }
+ }
+}
+controls("period",[[7,"7 days"],[30,"30 days"],[0,"All time"]],days,v=>days=v)
+controls("lead",[[1,"1 hour"],[3,"3 hours"],[6,"6 hours"]],horizon,v=>horizon=v)
+controls("mode",[[false,"Waves"],[true,"Error trend"]],trend,v=>trend=v)
+el("reload").onclick=()=>location.reload()
+el("source").onchange=render
+el("asof").textContent="Updated "+time(data.now)
+function table(){
+ el("table").replaceChildren()
+ el("sort").textContent=worst?"Largest errors first ⇅":"Newest first ⇅"
+ for(const r of [...rows].sort((a,b)=>worst?err(b)-err(a):b.at-a.at).slice(0,100)){
+  const t=add(el("table"),"tr","")
+  for(const v of [time(r.at),fmt(r.last),fmt(r.pred)+(r.method==="persistence"?"*":""),fmt(r.actual),fmt(err(r))])add(t,"td",v)
+ }
+}
+el("sort").onclick=()=>{worst=!worst;table()}
+function chart(){
+ const svg=el("chart"), width=svg.clientWidth, height=svg.clientHeight
+ svg.replaceChildren()
+ el("trendNote").hidden=!trend
+ el("actualLabel").textContent=trend?"Hold steady":"Buoy reading"
+ el("predLabel").textContent=trend?"Model":"Prediction"
+ svg.setAttribute("aria-label",trend?"Rolling model and baseline errors by issue time":"Predicted and measured heights by issue time")
+ if(!rows.length){el("readout").textContent="Waiting for a matching buoy reading.";return}
+ function draw(type,attrs,text=""){
+  const n=document.createElementNS("http://www.w3.org/2000/svg",type)
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v)
+  n.textContent=text
+  svg.append(n)
+  return n
+ }
+ const heights=points.flatMap(r=>[r.pred,r.actual])
+ const lo=trend?0:Math.max(0,Math.floor(Math.min(...heights)*2-0.15)/2),hi=Math.ceil(Math.max(...heights)*2+0.15)/2
+ const first=rows[0].at,last=rows.at(-1).at
+ const x=r=>first===last?width/2:34+(width-43)*(r.at-first)/(last-first)
+ const y=v=>18+(height-54)*(hi-v)/(hi-lo)
+ const label={fill:"#bdd3d3","font-size":11}
+ for(const v of [lo,(lo+hi)/2,hi]){
+  draw("line",{x1:33,x2:width-8,y1:y(v),y2:y(v),stroke:"#356069"})
+  draw("text",{...label,x:0,y:y(v)+4},Number(v.toFixed(2)))
+ }
+ for(const [t,anchor,px] of [[first,"start",33],[last,"end",width-6]]){
+  if(first===last&&anchor==="end")continue
+  draw("text",{...label,x:px,y:height-10,"text-anchor":anchor},time(t,last-first>=86400))
+ }
+ const current=points[selection]
+ draw("line",{x1:x(current),x2:x(current),y1:10,y2:height-30,stroke:"#7da3a4","stroke-dasharray":"2 3"})
+ for(const [key,color] of [["actual","#a1eed4"],["pred","#ffc074"]]){
+  const d=points.map((p,i)=>(i===0||p.at-rows[i-1].at>6000?"M":"L")+x(p)+","+y(p[key])).join(" ")
+  draw("path",{d,fill:"none",stroke:color,"stroke-width":2.5,"stroke-linejoin":"round","stroke-dasharray":key==="pred"?"6 4":"none"})
+  if(points.length<65)for(const p of points)draw("circle",{cx:x(p),cy:y(p[key]),fill:color,r:2.7})
+  draw("circle",{cx:x(current),cy:y(current[key]),fill:color,r:5,stroke:"#0c333c","stroke-width":2})
+ }
+ el("readout").textContent=time(current.at)+(trend?
+   " · "+fmt(current.pred)+" ft model · "+fmt(current.actual)+" ft baseline":
+   " · "+fmt(current.pred)+" ft predicted · "+fmt(current.actual)+" ft measured")
+ svg.onpointermove=svg.onpointerdown=ev=>{
+  const px=ev.clientX-svg.getBoundingClientRect().left
+  const idx=rows.reduce((a,p,i)=>Math.abs(x(p)-px)<Math.abs(x(rows[a])-px)?i:a,0)
+  if(idx!==selection){selection=idx;chart()}
+ }
+}
+new ResizeObserver(chart).observe(el("chart"))
+function beach(cutoff){
+ const visits=data.reports.filter(r=>r.at>=cutoff&&(el("source").value==="all"||r.source===el("source").value))
+ el("summary").replaceChildren()
+ function stat(name,value){
+  const s=add(el("summary"),"div","")
+  add(s,"b",value)
+  add(s,"small",name)
+ }
+ stat("Confirmed",visits.filter(r=>r.confirmed).length)
+ for(const [key,label] of [["size","Size matches"],["surface","Surface matches"]]){
+  const graded=visits.filter(r=>r.confirmed&&r.grades[key])
+  stat(label,graded.length?graded.filter(r=>r.grades[key]==="match").length+" / "+graded.length:"—")
+ }
+ el("log").replaceChildren()
+ if(!visits.length)add(el("log"),"p","No observations for these filters.","sub")
+ for(const r of visits){
+  const box=add(el("log"),"article","")
+  const head=add(box,"div","","row")
+  add(head,"strong",time(r.at))
+  add(head,"small",({video:"Video",siri:"Siri",note:"Note"})[r.source]+(r.confirmed?" · Confirmed":" · Needs review"))
+  for(const [k,label] of [["size","Size"],["surface","Surface"]]){
+   const line=add(box,"div","","row")
+   add(line,"span",label+" · "+(r.expected[k]||"—")+" → "+(r.labels[k]||"—"),"label")
+   const grade=r.grades[k]
+   add(line,"span",grade==="match"?"Match":grade==="miss"?"Miss":"Ungraded","pill "+(grade||""))
+  }
+  const desc=({best:"Inside top window",alternative:"Inside alternate window",outside:"Outside ranked windows",no_pick:"No ranked window",other_spot:"Outside Flagler",no_daylight:"No daylight coverage"})[r.slot]||"No earlier window forecast"
+  add(box,"p",[desc,r.labels.organization,r.labels.rides].filter(Boolean).join(" · "),"sub")
+ }
+ el("coverage").textContent="Each row reads forecast → observation. "+(data.voiceLimited?"Voice history covers the latest 1,000 notes. ":"")+(data.pending?data.pending+" video reviews pending.":"")
+}
+function render(){
+ const cutoff=days?data.now-days*86400:0
+ rows=data.points.filter(p=>p.h===horizon&&p.at>=cutoff).sort((a,b)=>a.at-b.at)
+ points=trend?rows.map((r,i)=>{
+  const batch=rows.slice(Math.max(0,i-23),i+1)
+  return {at:r.at,pred:average(batch,err),actual:average(batch,t=>Math.abs(t.actual-t.last))}
+ }):rows
+ selection=rows.length-1
+ const mae=average(rows,err),base=average(rows,r=>Math.abs(r.last-r.actual))
+ el("mae").textContent=rows.length?fmt(mae):"—"
+ el("baseline").textContent=rows.length?"Holding steady · "+fmt(base)+" ft error":"No graded calls yet"
+ el("delta").textContent=!rows.length?"":Math.abs(mae-base)<.005?"About even with baseline":fmt(Math.abs(mae-base))+" ft "+(mae<base?"less":"more")+" error"
+ el("count").textContent=rows.length+" graded "+(rows.length===1?"call":"calls")+(rows.length<30?" · Early sample":"")
+ el("breakdown").textContent="Individual forecasts"+(rows.length>100?" · Showing 100":"")+(rows.some(r=>r.method==="persistence")?" · * Held steady":"")
+ chart();table();beach(cutoff)
+}
+function health(){
+ const issues=data.health.filter(h=>["late","error"].includes(h.state))
+ const pending=data.health.some(h=>h.state==="pending")
+ el("status").textContent=issues.length?"Check systems":pending?"Setup pending":"All current"
+ el("status").className="pill "+(issues.length?"error":pending?"":"match")
+ const outdated=Date.now()/1000-data.now>900
+ el("warning").hidden=!issues.length&&!outdated
+ el("warning").textContent=outdated?"This view is over 15 minutes old. Refresh to check current results.":"Check "+issues.map(s=>s.name).join(", ")+". Results may be incomplete."
+ el("health").replaceChildren()
+ for(const h of data.health){
+  const line=add(el("health"),"div","","row")
+  add(line,"span",h.name,"dot "+h.state)
+  add(line,"small",h.state==="pending"?"Awaiting API":(h.state==="late"?"Late · ":h.state==="error"?"Check · ":"")+(h.at?time(h.at,data.now-h.at>=86400):"No check yet"))
+ }
+ el("verified").textContent=data.verified?"Backup verified "+time(data.verified):"Backup verification pending"
+}
+health()
+render()
+setInterval(health,60000)
+</script>
+</html>

@@ -1,0 +1,67 @@
+# Private surf scorecard
+
+Open [the Studio scorecard](https://64gig-macstudio.tail951945.ts.net:9443/) from a device signed in under the Studio owner's Tailscale account. The scorecard is independent of the deployed app. It reads the Studio archive when the page loads. Refresh to see new results.
+
+## Reading the dashboard
+
+- Select a history length and 1, 3 or 6 hours. Each point uses the original Ponce forecast and its matched buoy measurement. The horizontal axis is the issue time in Eastern time. Tap the chart for a reading or expand the table to review the largest misses or newest 100 calls. A star identifies forecasts that carried the last reading forward.
+- The headline is mean absolute error in feet. Holding the last reading steady is the baseline. Both calculations use the same forecasts with known outcomes, including carry-forwards. The error trend uses the latest 24 graded calls up through each plotted issue within the selected range. Overlapping forecasts can share observations. This view alone cannot establish that the model improves on new conditions.
+- The beach log compares the saved regional call with user-confirmed size and surface. Unconfirmed labels are visible and excluded from scores. A report inside a top Flagler window describes a single visit. Comparing two windows still requires observations of both. See [the grading conventions](SURF-FORECAST.md#automatic-evaluation-of-video-reports).
+- Tailscale Serve proxies only port 9443 to loopback 8745. The service checks the owner using the [Tailscale Serve identity header](https://tailscale.com/docs/features/tailscale-serve) and rejects missing, repeated and unrelated identities. Trust the Studio itself. Local processes can talk directly to the loopback port. Only the dashboard page is served. Never expose the directory or use Funnel.
+
+## Voice reports
+
+The protected GET /api/v2/field-reports/labels route returns the latest 1,000 active Siri and note observations. It allows only structured fields, the regional line and issue time. It omits IDs, transcripts, edits to the free text and videos. It uses the existing private report credential and the existing history table. No migration or phone update is required.
+
+Once the isolated API change is deployed, enable the Studio reader. Before then the dashboard says Awaiting API. The five-minute monitor replaces its local projection on success, including edits and removals. Failed reads leave the previous projection intact. The dashboard excludes it after 20 minutes. Raw responses and keys never enter the page. The Studio keeps using the existing movie reviewer for video observations, avoiding double counting.
+
+```sh
+root="$HOME/Library/Application Support/BeachSurfBoard"
+touch "$root/voice.enabled"
+launchctl kickstart "gui/$(id -u)/com.donwb.surf-monitor"
+python3 -B "$root/board.py" check
+```
+
+## Monitor and recovery
+
+Both jobs use the owner's macOS login. After reboot, log in to resume. The monitor runs every five minutes. It checks the collector, recent grading run, video reviewer, optional voice sync and encrypted backup. Check the scorecard for staleness and look for local macOS notifications when monitored failures appear, persist for a day, or clear. Delivery depends on notification settings. There is no remote watchdog for a sleeping or offline Mac. The scorecard calculates age when loaded, including the monitor's own last check.
+
+```sh
+root="$HOME/Library/Application Support/BeachSurfBoard"
+for mode in serve monitor; do
+  launchctl print "gui/$(id -u)/com.donwb.surf-$mode" | grep -E 'state =|runs =|last exit|run interval'
+done
+python3 -B "$root/board.py" check
+```
+
+The monitor uses Restic every six hours on the Elements drive. Both the physical volume UUID and repository ID are checked before backup. Missing or substituted drives cause an error and a later retry. Once a week it checks the repository and reads the backup data. The installed recovery key is a random owner-only file at `~/Library/Application Support/BeachSurfBoard/recovery.key`. **Store an independent copy in a trusted password manager.** If the Studio disk fails and no other copy exists, the encrypted repository cannot be recovered. Never paste the key into chat, command arguments or logs.
+
+Snapshots include the public forecast data and models, private derived review files, finished video archive and deletion markers. The backup omits partial uploads, enrollment credentials and the recovery key. The server database and original report text need their own recovery plan. Snapshots persist until explicitly retired. A deletion in the journal does not erase historical encrypted snapshots. Review retained data and available space periodically.
+
+To verify a recovery, restore into a new owner-only directory. Do not overwrite the running receiver. Reconcile current phone and server deletions before reintroducing any clip. Leave deletion markers in place.
+
+```sh
+umask 077
+root="$HOME/Library/Application Support/BeachSurfBoard"
+export RESTIC_REPOSITORY="/Volumes/Elements/BeachSurfBackup"
+export RESTIC_PASSWORD_FILE="$root/recovery.key"
+restic snapshots
+restic check --read-data
+restore_dir=$(mktemp -d "$root/restore.XXXXXXXX")
+restic restore latest --verify --target "$restore_dir"
+```
+
+## Fresh installation only
+
+The current Studio has already been initialized. Use Python with NumPy, the existing collector, video reviewer, Tailscale, Restic and an external drive. Configure the actual volume UUID and mount point in protect.py before a new installation. The initializer refuses to reuse an existing repository. The installer copies the current scripts and template to the private application directory. A Git update alone does not change the running job.
+
+```sh
+python3 -B scripts/surf/protect.py --init
+python3 -B scripts/surf/install_board.py
+for mode in serve monitor; do
+  launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-$mode.plist"
+done
+tailscale serve --bg --https=9443 http://127.0.0.1:8745
+```
+
+For an update, pause just the affected agent using `launchctl bootout "gui/$(id -u)/com.donwb.surf-serve"` or its monitor equivalent and restore it using bootstrap after updating the files. Preserve the recovery key, owner file and repository ID. To disable only the dashboard proxy use `tailscale serve --https=9443 off`.

@@ -106,9 +106,9 @@ def window(folder, observed, spot):
                 windows_90=slot, lead_seconds=round(observed-found["issued"], 3))
 
 
-def assess(payload, catalog, forecasts):
+def assess(payload, catalog, forecasts, *, sources=("video",)):
     report = payload["report"]
-    if report["source"] != "video":
+    if report["source"] not in sources:
         raise ValueError("Source mismatch")
     observed = timestamp(report["observedAt"])
     labels = {k:v for k,v in report["labels"].items() if v in LABELS.get(k, ())}

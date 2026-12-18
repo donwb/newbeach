@@ -3,6 +3,7 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-17
+- Installed the [private scorecard and monitor](docs/SURF-SCORECARD.md) on the Studio. Verified owner-only tailnet access on 9443 and a full encrypted restore from Elements. The protected voice labels endpoint is isolated on feature/field-labels at 68909d7 for coordinated deployment. Keep the recovery key separate from the backup repository.
 - Installed the [private video reviewer](docs/SURF-FORECAST.md#automatic-evaluation-of-video-reports) as a separate Studio LaunchAgent. Verified the first completed upload, pre-observation forecast match and repeat scan without duplication. No production deployment, model training or new phone build.
 - Installed Flagler window v2 on the Studio. Rip outlooks and standalone Rip Current Statements are displayed independently of wave quality. Verified the new High day preview and the checksums of earlier issues and model. No production changes.
 - Installed [automatic surf collection](docs/SURF-FORECAST.md) on the Studio. The per-user LaunchAgent saves Flagler windows at :25 and :55 and Ponce predictions hourly. Verified the first run, replay, duplicate suppression and tailnet preview. Preserve `~/Library/Application Support/BeachSurf/data` across upgrades. Field reports remain separate.
