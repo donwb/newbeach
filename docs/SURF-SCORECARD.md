@@ -13,7 +13,7 @@ Open [the Studio scorecard](https://64gig-macstudio.tail951945.ts.net:9443/) fro
 
 The protected GET /api/v2/field-reports/labels route returns the latest 1,000 active Siri and note observations. It allows only structured fields, the regional line and issue time. It omits IDs, transcripts, edits to the free text and videos. It uses the existing private report credential and the existing history table. No migration or phone update is required.
 
-Once the isolated API change is deployed, enable the Studio reader. Before then the dashboard says Awaiting API. The five-minute monitor replaces its local projection on success, including edits and removals. Failed reads leave the previous projection intact. The dashboard excludes it after 20 minutes. Raw responses and keys never enter the page. The Studio keeps using the existing movie reviewer for video observations, avoiding double counting.
+The Studio reader is enabled as of December 17, 2026. The commands below are for restoring it on a fresh installation. Without the enable file, the dashboard says Awaiting API. The five-minute monitor replaces its local projection on success, including edits and removals. Failed reads leave the previous projection intact. The dashboard excludes it after 20 minutes. Raw responses and keys never enter the page. The Studio keeps using the existing movie reviewer for video observations, avoiding double counting.
 
 ```sh
 root="$HOME/Library/Application Support/BeachSurfBoard"
