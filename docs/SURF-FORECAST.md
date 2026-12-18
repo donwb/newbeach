@@ -40,6 +40,41 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-co
 
 To pause for this login, run `launchctl bootout "$job"`. The bootstrap command restores the job. For code updates, unload the job, preserve the entire data directory and replace the installed scripts and template together before loading it again. Keep the original model with its version. Changes to the estimator require a separate version and archive.
 
+## Automatic evaluation of video reports
+
+The Studio now runs `com.donwb.surf-review` separately from the public forecast collector. It wakes at login and every five minutes while logged in. The field receiver publishes a completed clip only after checking its digest. The reviewer ignores partial files, symlinks and deletion markers. It looks up each completed movie's UUID through the existing authenticated single-report GET. Only video reports, including narrated clips, are discoverable this way. The API has no report listing. Siri and text-only notes remain in the phone journal and API.
+
+The read-only analysis uses two separate inputs. FFmpeg decodes just the video stream locally. Reviewed labels come from the matching report, including corrections made on the phone. The reviewer never sends media to another service, transcribes the clip, or retains the report's prose. Its owner-only `review.json` contains private derived data, including identifiers, timestamps, labels, forecast evidence and aggregate visual counts. Keep that directory out of Git, shared previews and logs. No model weights or production responses change.
+
+### Inspect results on the Studio
+
+```sh
+root="$HOME/Library/Application Support/BeachSurfReview"
+job="gui/$(id -u)/com.donwb.surf-review"
+launchctl print "$job" | grep -E 'state =|runs =|last exit|run interval'
+python3 -B "$root/evaluate.py" --summary
+python3 -B "$root/evaluate.py" --latest
+```
+
+The summary counts each completed report once. Only confirmed, ready reports enter the comparisons. The private latest view includes the most recent ready report by observation time, even if still unconfirmed. Times in seconds are Unix timestamps. On first install wait for the first run to finish. The summary file is published atomically.
+
+- **Regional call.** The API freezes its line and issue time with the observation. Accept only a call strictly before the observation and less than 15 minutes old. The installer runs `api/cmd/surf-catalog` against the actual Go renderer to identify exact lines. Changed or unrecognized wording stays ungraded. This lookup infers the original category from the rendered text. It never uses later measurements to reconstruct a forecast.
+- **Grading convention.** Compare the regional height label to confirmed size, including Flat. Blown-out lines leave size unstated. Treat clean_small and good as clean, accepting either Clean or Glassy. Compare choppy and blown directly with Choppy and Blown out. Skip surface for flat and firing and skip any unreported field. These are coarse pilot comparisons. Shape, rides and foam counts have no corresponding prediction.
+- **Flagler window.** Use the frozen half hour covering the walk, with its original version, score, weather, hazard and 90-minute ranking. Group confirmed surfaces by best, alternative, outside or no pick. Other spots and missing coverage stay separate. A single choppy observation in the top window cannot establish that another time was better.
+- **Corrections and removal.** The reviewer refreshes reports every 30 minutes during the first day, then daily. It reuses visual metrics while the clip is unchanged. A missing API report clears the comparison and visual data and waits for sync. Network errors exclude stale records from grades and trigger retries. A missing clip or local deletion marker removes the result on the next scan. Recheck after reconnecting the phone. Up to 12 pending lookups run per pass.
+- **Troubleshooting.** Check the summary for `awaiting_report`, `api_error`, `comparison_error` or `video_error`. Check enrollment and connectivity, forecast archive availability, FFmpeg and NumPy as applicable. The agent suppresses diagnostic output to protect private paths. Run `launchctl kickstart "$job"` for another scan. Normal refresh intervals still apply.
+
+### Install or pause the reviewer
+
+For a fresh setup, first install the Studio forecast collector and field receiver. Use Python with NumPy, FFmpeg and Go. The installer copies the scripts and public catalog into a new directory and references the existing report key at runtime. It refuses to overwrite a previous installation.
+
+```sh
+python3 -B scripts/surf/install_review.py
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-review.plist"
+```
+
+To pause for this login, run `launchctl bootout "$job"`. This leaves the receiver and forecast collector running. Refresh the installed copy deliberately when changing the visual model, grading policy or phrase catalog. Re-evaluate cached results before combining versions.
+
 ## Visual check for an individual beach clip
 
 Run `python3 -B scripts/surf/visual.py "$movie"` with the local movie path in `movie`, FFmpeg on PATH and NumPy installed. This manual experiment reads video only. It accesses no report, labels, audio or forecast and writes only aggregate counts to standard output. Keep the movie and any review frames private. No scheduled job reads clips.
