@@ -144,3 +144,33 @@ func TestPhoneToStudio(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, ".deleted", filepath.Ext(items[0].Name()))
 }
+
+func TestVoiceLabels(t *testing.T) {
+	p := testDB(t)
+	e := echo.New()
+	Register(e, p, testKey)
+	read := func() *httptest.ResponseRecorder { return call(e, "GET", Prefix+"/labels", testKey, "") }
+	require.Equal(t, 401, call(e, "GET", Prefix+"/labels", "wrong", "").Code)
+	require.JSONEq(t, `{"reports":[],"limited":false}`, read().Body.String())
+	at := time.Now().Add(-time.Minute).UTC()
+	require.NoError(t, record(context.Background(), p, predict.SurfIssue{IssuedAt: at.Add(-time.Second), Station: "41113", Report: &predict.SurfReport{Line: "fixture"}}))
+	put := func(id, source, surface string, revision int) {
+		body := fmt.Sprintf(`{"observedAt":%q,"original":"private words","note":"private edit","confirmed":true,"labels":{"surface":%q},"source":%q,"spot":"Flagler Avenue","revision":%d}`, at.Format(time.RFC3339Nano), surface, source, revision)
+		require.Equal(t, 200, call(e, "PUT", Prefix+"/"+id, testKey, body).Code)
+	}
+	put(testID, "siri", "Clean", 1)
+	put(testID, "siri", "Choppy", 2)
+	put("2e191b73-71fe-479d-9ed8-86abc0e2705d", "video", "Textured", 1)
+	put("3e191b73-71fe-479d-9ed8-86abc0e2705d", "note", "Glassy", 1)
+	r := read()
+	require.Equal(t, 200, r.Code)
+	require.Equal(t, "no-store", r.Header().Get("Cache-Control"))
+	for _, part := range []string{"fixture", "Glassy", "Choppy", "siri", "issuedAt"} {
+		require.Contains(t, r.Body.String(), part)
+	}
+	for _, part := range []string{"video", "Textured", "Clean", "private", "original", testID} {
+		require.NotContains(t, r.Body.String(), part)
+	}
+	require.Equal(t, 204, call(e, "DELETE", Prefix+"/"+testID, testKey, "").Code)
+	require.NotContains(t, read().Body.String(), "siri")
+}
