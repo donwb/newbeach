@@ -16,7 +16,7 @@ This exercises the real Swift journal and HTTP client, Go endpoints, migration, 
 
 ## Enroll the pilot phone
 
-iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
+iOS 1.4.1 (55) reached internal TestFlight on December 18. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
 
 1. Install the iOS build from TestFlight. Open `beachinfo://field-reports` in Safari on the phone.
 2. The owner-only directory `~/Library/Application Support/BeachFieldReports/` on the Studio holds `report.key` for the API and `archive.key` for video. Enter the contents without the trailing newline. Use a private transfer between your own devices. Never paste keys into chat, terminal output or URLs.
@@ -27,9 +27,9 @@ iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Stu
 
 On the closed Duo, tap **Field reports** below the conditions strip and above the ramp filters. To open this same sheet from Shortcuts, create a shortcut named **Field Reports** with a URL action containing `beachinfo://field-reports` followed by Open URLs. Add it to the Home Screen or assign it to the Action Button. The link carries no credentials and starts no recording. The separate “Siri, log surf with Beach Info” action asks for a description and saves it.
 
-In build 54, tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
+Tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
 
-## Video progress (after build 54)
+## Video progress (build 55 and later)
 
 During a video transfer, Field Reports shows the bytes acknowledged by the Studio. With Live Activities enabled, a transfer started in the foreground also appears on the Lock Screen and in the Dynamic Island on supported phones. Tap it to return to the journal. The activity contains only the transfer phase and byte counts.
 

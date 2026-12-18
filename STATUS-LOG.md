@@ -2,6 +2,9 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-18
+- Verified iOS 1.4.1 (55) as `VALID` and `IN_BETA_TESTING` in App Store Connect. Xcode 27.1 signed the Field Reports upload Live Activity, iOS widget, Watch app and Watch widget. Source through `95a4c86` with the version bump in `3d4446f`. No tvOS upload or App Store submission.
+
 ## 2026-12-17
 - Deployed only the protected voice and note labels route at `68909d7` via [CI](https://github.com/donwb/newbeach/actions/runs/50226903506). Verified 401 anonymously, 200 and no-store with the Studio credential. Enabled the five-minute reader and verified all seven scorecard checks. The first live notes sync was empty.
 - Installed the [private scorecard and monitor](docs/SURF-SCORECARD.md) on the Studio. Verified owner-only tailnet access on 9443 and a full encrypted restore from Elements. The protected voice labels endpoint is isolated on feature/field-labels at 68909d7 for coordinated deployment. Keep the recovery key separate from the backup repository.
