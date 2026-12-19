@@ -94,7 +94,8 @@ func Register(e *echo.Echo, pool *pgxpool.Pool, key string) {
    'report',jsonb_build_object(
      'source',o->'source','spot',o->'spot','observedAt',o->'observedAt',
      'revision',o->'revision','confirmed',o->'confirmed','labels',o->'labels'),
-   'evidence',jsonb_build_object('issuedAt',e->'issuedAt','line',e->'line')
+   'evidence',jsonb_build_object('issuedAt',e->'issuedAt','line',e->'line',
+     'modelVersion',e->'modelVersion','surface',e->'surface','baselineLine',e->'baselineLine')
  ) ORDER BY n) FILTER (WHERE n<=1000),'[]'::jsonb))
  FROM (SELECT observation AS o,evidence AS e,
        row_number() OVER (ORDER BY observed_at DESC,id) AS n
@@ -163,7 +164,8 @@ func save(ctx context.Context, pool *pgxpool.Pool, id string, o observation) ([]
  INSERT INTO field_reports AS f(id,observed_at,received_at,revision,observation,call_id,evidence)
  SELECT $1,$2,now(),$3,$4::jsonb,p.id,
    jsonb_strip_nulls(jsonb_build_object('line',p.report->>'line','issuedAt',p.issued_at,
-    'station',p.station_id,'waveFt',p.inputs->'wave'->'wvht_ft','periodS',p.inputs->'wave'->'dpd_s',
+    'modelVersion',p.model_version,'surface',p.report->>'surface',
+    'baselineLine',p.inputs->'baseline'->>'line','station',p.station_id,'waveFt',p.inputs->'wave'->'wvht_ft','periodS',p.inputs->'wave'->'dpd_s',
     'windMph',s.wind_speed_mph,'windDir',s.wind_dir,'gustMph',s.wind_gust_mph,
     'snapshotAt',s.recorded_at,'tideFt',s.tide_predicted_ft,'peakAt',s.next_peak_at,'peakFt',s.next_peak_ft,
     'snapshotWaveFt',s.wave_height_ft,'snapshotPeriodS',s.dominant_period_s))

@@ -33,8 +33,9 @@ type Client struct {
 	landGrid   string
 	marineGrid string
 
-	landCache   fcCache[LandForecast]
-	marineCache fcCache[MarineForecast]
+	surfaceCache fcCache[surfaceGrids]
+	landCache    fcCache[LandForecast]
+	marineCache  fcCache[MarineForecast]
 
 	now func() time.Time // stubbed in tests
 }
@@ -46,13 +47,14 @@ func NewClient(baseURL, landGrid, marineGrid string) *Client {
 		baseURL = defaultBaseURL
 	}
 	return &Client{
-		httpClient:  &http.Client{Timeout: 15 * time.Second},
-		baseURL:     baseURL,
-		landGrid:    landGrid,
-		marineGrid:  marineGrid,
-		landCache:   fcCache[LandForecast]{ttl: landTTL},
-		marineCache: fcCache[MarineForecast]{ttl: marineTTL},
-		now:         time.Now,
+		httpClient:   &http.Client{Timeout: 15 * time.Second},
+		baseURL:      baseURL,
+		landGrid:     landGrid,
+		marineGrid:   marineGrid,
+		surfaceCache: fcCache[surfaceGrids]{ttl: 20 * time.Minute},
+		landCache:    fcCache[LandForecast]{ttl: landTTL},
+		marineCache:  fcCache[MarineForecast]{ttl: marineTTL},
+		now:          time.Now,
 	}
 }
 

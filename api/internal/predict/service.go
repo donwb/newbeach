@@ -13,6 +13,7 @@ import (
 	"github.com/donwb/beach/api/internal/database"
 	"github.com/donwb/beach/api/internal/models"
 	"github.com/donwb/beach/api/internal/noaa"
+	"github.com/donwb/beach/api/internal/nwsfc"
 	"github.com/donwb/beach/api/internal/weather"
 )
 
@@ -35,6 +36,8 @@ type Service struct {
 	surfStation string
 	// Optional private history sink. Set once at startup. Never receives user data.
 	RecordSurf func(SurfIssue)
+	// Optional NWS grids for the regional surface estimate. Set only at startup.
+	SurfaceGrid *nwsfc.Client
 
 	// noPersistence is the PREDICT_PERSISTENCE_ENABLED=false kill switch:
 	// the prior is neither loaded nor applied, and the learned params are
@@ -167,6 +170,16 @@ func (s *Service) Get(ctx context.Context) (*Outlook, error) {
 func (s *Service) build(ctx context.Context) (*Outlook, error) {
 	now := time.Now()
 
+	// Start the optional grids alongside the other upstream reads. Only a
+	// fresh, non-flat report waits for them. Early exits cancel the request.
+	var gridReady chan *nwsfc.SurfaceInputs
+	if s.surfStation != "" && s.SurfaceGrid != nil {
+		fetchCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		gridReady = make(chan *nwsfc.SurfaceInputs, 1)
+		go func() { gridReady <- s.SurfaceGrid.Surface(fetchCtx, now) }()
+	}
+
 	ramps, err := database.GetRampsWithStatusSince(ctx, s.pool, "", "")
 	if err != nil {
 		return nil, fmt.Errorf("loading ramps: %w", err)
@@ -234,9 +247,19 @@ func (s *Service) build(ctx context.Context) (*Outlook, error) {
 				srf = nil
 			}
 		}
-		out.SurfReport = BuildSurfReport(now, wave, cond, srf)
+		baseline := BuildSurfReport(now, wave, cond, srf)
+		out.SurfReport = baseline
+		var grid *nwsfc.SurfaceInputs
+		if baseline != nil && baseline.HeightLabel != "" && gridReady != nil {
+			grid = <-gridReady
+			out.SurfReport = applySurface(now, baseline, grid)
+		}
 		if s.RecordSurf != nil {
 			issue := SurfIssue{IssuedAt: time.Now(), Station: s.surfStation, Report: out.SurfReport}
+			if out.SurfReport != baseline {
+				issue.Inputs.Baseline = baseline
+				issue.Inputs.SurfaceGrid = grid
+			}
 			issue.Inputs.Tide = out.Tide
 			issue.Inputs.ForecastAt = now
 			if out.SurfReport != nil && out.SurfReport.ObservedAt != nil {

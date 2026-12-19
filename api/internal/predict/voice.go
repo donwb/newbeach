@@ -93,6 +93,13 @@ var surfPools = map[string][]string{
 		"Blown out. Finally, a use for that kite.",
 		"Blown out. Your boss gets you back today.",
 	},
+	SurfTextured: {
+		"{H}, a little texture. Wax it anyway.",
+		"{H} with texture. Orlando's en route.",
+		"{H}, lightly ruffled. Still Volusia.",
+		"{H} with texture. Pack the fish.",
+		"{H}, some texture. Beacon after?",
+	},
 	SurfChoppy: {
 		"{H} chop. Technically, those are waves.",
 		"{H} slop. The groms will still go.",

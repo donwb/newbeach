@@ -60,9 +60,13 @@ func record(ctx context.Context, pool *pgxpool.Pool, i predict.SurfIssue) error 
 	if i.Report != nil {
 		report = *i.Report
 	}
+	version := report.ModelVersion
+	if version == "" {
+		version = predict.RegionalRules
+	}
 	_, err := pool.Exec(ctx, `INSERT INTO surf_calls
    (issued_at,valid_until,scope,model_version,station_id,inputs,report)
-   VALUES($1,$2,'regional','surf-rules-v1',$3,$4,$5) ON CONFLICT DO NOTHING`,
-		i.IssuedAt, i.IssuedAt.Add(15*time.Minute), i.Station, i.Inputs, report)
+   VALUES($1,$2,'regional',$6,$3,$4,$5) ON CONFLICT DO NOTHING`,
+		i.IssuedAt, i.IssuedAt.Add(15*time.Minute), i.Station, i.Inputs, report, version)
 	return err
 }

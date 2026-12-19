@@ -453,8 +453,10 @@ The site is served at `https://beach.donwb.com` (custom domain declared in `.do/
   `weekendtext.go` follows the text.go voice rules.
 - **Surf report (2026-08-19): the surf info is an adjective, not a feature.** One
   casual line (`surf_report` block on both outlook endpoints, `predict/surfreport.go`):
-  a deterministic classifier over buoy height/period + NWS wind direction
-  (flat/blown/choppy/clean_small/good/firing, surfer-terms heights). **The line
+  Flagler surface v1 combines NWS wind history, gusts and marine period with
+  the existing buoy size bands. The previous regional classifier runs as a
+  baseline and fallback. The live line can also use the textured quality.
+  Both calls are frozen together for later private grading. **The line
   is surf only — no ramp/tide clause** (removed 2026-09-26: it truncated the tvOS
   surf line, and the boards already carry closure risk). **Rip current
   risk is relayed verbatim from the KMLB Surf Zone Forecast (`weather/srf.go`),
@@ -677,6 +679,7 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
 | `NWS_BASE_URL` | Weekend outlook | NWS API base override; unset = api.weather.gov. If the app egress ever gets blocked, point at a cams.donwb.com Caddy proxy route (`NDBC_ERDDAP_URL` precedent) |
 | `NWS_LAND_GRIDPOINT` | Weekend outlook | NWS land gridpoint `OFFICE/x,y` (default `MLB/42,92`, New Smyrna) |
 | `NWS_MARINE_GRIDPOINT` | Weekend outlook | NWS marine gridpoint (default `MLB/46,93`, zone AMZ550) |
+| `FLAGLER_SURFACE_ENABLED` | API | Set `false` to use only the original regional surf rules. Defaults on. |
 | `SURF_REPORT_ENABLED` | API | Set `false` to drop the `surf_report` block from outlook payloads (independent of `PREDICT_WAVES_ENABLED`) |
 | `NWS_SRF_OFFICE` | Surf report | Surf Zone Forecast issuing office (default `KMLB`) |
 | `NWS_SRF_ZONE` | Surf report | SRF zone section to parse (default `FLZ141`, Coastal Volusia) |
