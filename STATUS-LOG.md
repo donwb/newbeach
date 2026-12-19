@@ -2,6 +2,10 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-19
+- [Deployed the shared Flagler surface call](https://github.com/donwb/newbeach/actions/runs/50511658856) at `c1d2df2`. Verified `flagler-surface-v1` in the live outlook, health 200 and anonymous labels 401. The API runs the classifier independently of the Studio. Buoy size, official rip text and ramp risk retain their original sources. `FLAGLER_SURFACE_ENABLED=false` restores the regional rules.
+- Updated the private Studio comparison to use paired baseline and published calls from the same issue. The Go port reproduced 340 eligible archived intervals in 25 issues. This checks implementation parity. Accuracy still needs more confirmed visits.
+
 ## 2026-12-18
 - Installed per-station NDBC failover and `flagler-surface-v1` on the Studio. The [scorecard](docs/SURF-SCORECARD.md) compares both surface calls on future confirmed visits. Replayed 67 archived version 2 windows with unchanged rankings. The first two visits remain regional-only. No public forecast or client release.
 - Separated the scheduled backup from voice sync. Verified 132-file restores from Elements and the automatic encrypted local fallback. As of 10:16 pm ET the dedicated launchd job still timed out opening the Elements repository. Keep its warning visible until a scheduled external backup succeeds.
