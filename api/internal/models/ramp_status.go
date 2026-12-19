@@ -93,7 +93,7 @@ func StatusToCategory(status string) string {
 	switch strings.ToUpper(strings.TrimSpace(status)) {
 	case "OPEN":
 		return "open"
-	case "4X4 ONLY", "CLOSING IN PROGRESS", "OPEN - ENTRANCE ONLY":
+	case "4X4 ONLY", "CLOSING IN PROGRESS", "OPEN - ENTRANCE ONLY", "OPEN - PERMIT HOLDER ONLY":
 		return "limited"
 	default:
 		return "closed"
@@ -120,6 +120,8 @@ func StatusToShort(status string) string {
 		return "CLOSING"
 	case "OPEN - ENTRANCE ONLY":
 		return "ENTER ONLY"
+	case "OPEN - PERMIT HOLDER ONLY":
+		return "PERMIT ONLY"
 	default:
 		// For any unknown status, truncate to 12 characters.
 		s := strings.ToUpper(strings.TrimSpace(status))

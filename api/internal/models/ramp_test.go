@@ -14,6 +14,7 @@ func TestStatusToCategory(t *testing.T) {
 		{name: "4X4 ONLY", status: "4X4 ONLY", want: "limited"},
 		{name: "CLOSING IN PROGRESS", status: "CLOSING IN PROGRESS", want: "limited"},
 		{name: "OPEN - ENTRANCE ONLY", status: "OPEN - ENTRANCE ONLY", want: "limited"},
+		{name: "OPEN - PERMIT HOLDER ONLY", status: "OPEN - PERMIT HOLDER ONLY", want: "limited"},
 		{name: "CLOSED", status: "CLOSED", want: "closed"},
 		{name: "CLOSED FOR HIGH TIDE", status: "CLOSED FOR HIGH TIDE", want: "closed"},
 		{name: "CLOSED - AT CAPACITY", status: "CLOSED - AT CAPACITY", want: "closed"},
@@ -46,6 +47,7 @@ func TestStatusToShort(t *testing.T) {
 		{name: "CLOSED - CLEARED FOR TURTLES", status: "CLOSED - CLEARED FOR TURTLES", want: "CLOSED-TRTL"},
 		{name: "CLOSING IN PROGRESS", status: "CLOSING IN PROGRESS", want: "CLOSING"},
 		{name: "OPEN - ENTRANCE ONLY", status: "OPEN - ENTRANCE ONLY", want: "ENTER ONLY"},
+		{name: "OPEN - PERMIT HOLDER ONLY", status: "OPEN - PERMIT HOLDER ONLY", want: "PERMIT ONLY"},
 		{name: "lowercase input", status: "closed for high tide", want: "CLOSED-TIDE"},
 		{name: "short abbreviation length", status: "OPEN", want: "OPEN"},
 	}
