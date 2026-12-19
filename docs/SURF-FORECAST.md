@@ -1,6 +1,12 @@
 # Ponce wave forecast and Flagler surf windows
 
-**Local only · December 18, 2026.** The Studio predicts wave height at Ponce, ranks Flagler sessions and issues a separate surface call for each daylight half hour. No app reads these predictions. The regional surf rules, Salty text, official rip risk and ramp model are unchanged.
+**December 19, 2026.** The API runs Flagler surface v1 for the shared surf line. The Studio continues to issue forecasts for daylight sessions and evaluate reports privately. Ponce height projections and session rankings stay on the Studio.
+
+## Live surf line
+
+The Go port in `api/internal/predict/surface.go` evaluates the current half hour using the API’s configured NWS land and marine gridpoints. It runs independently of the Mac, including at night. Grid revisions can differ from an earlier Studio prediction. The API keeps the buoy height label, current observation timestamp and official rip text. Existing clean-day quality tiers still require the usual buoy and wind criteria. A Textured result uses its own short rotating lines.
+
+Check `surf_report.model_version` on `/api/v2/outlook` for `flagler-surface-v1` or `surf-rules-v1` when the buoy has a reading. Missing or stale grids, a flat observation, or an abstention keep the original rules. The server caches grid pairs for 20 minutes, limits stale reuse to 45 minutes and rejects updates older than 12 hours. Set `FLAGLER_SURFACE_ENABLED=false` to roll back the classifier alone. The API archives the chosen report, inputs and original baseline together. Confirmed reports are evaluation data. They do not automatically change the coefficients or thresholds.
 
 ## Local surface comparison
 

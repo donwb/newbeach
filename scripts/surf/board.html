@@ -133,7 +133,7 @@ select{background:#e5ebe6;border-radius:9px;padding:9px 13px;appearance:auto}
 <div class="row"><h2>Beach observations</h2>
 <select id="source" aria-label="Report source"><option value="all">All sources</option><option value="video">Video</option><option value="siri">Siri</option><option value="note">Notes</option></select></div>
 <div class="statline" id="summary"></div>
-<p class="sub">Regional calls compared with confirmed field labels.</p>
+<p class="sub">Original regional rules compared with confirmed field labels.</p>
 <div class="compare">
 <div class="eyebrow">Flagler Avenue · Surface comparison</div>
 <div class="statline" id="paired"></div>
@@ -142,7 +142,7 @@ select{background:#e5ebe6;border-radius:9px;padding:9px 13px;appearance:auto}
 </div>
 <div id="log"></div>
 <details><summary>How field reports are graded</summary>
-<p>The app’s regional call must be under 15 minutes old. The local call must cover the visit and be no more than 90 minutes old. Only confirmed Flagler surface observations with both predictions count toward the comparison. Both calls must predate the observation. Earlier reports stay in the regional totals.</p>
+<p>The old rules and live Flagler call are saved together and must be under 15 minutes old. Before rollout, the Studio supplied the Flagler call for the visit’s half hour up to 90 minutes in advance. Only confirmed Flagler surface observations with both predictions count toward the comparison. Both calls must predate the observation. Earlier reports stay in the regional totals.</p>
 <small id="version"></small>
 <p>Size and surface are checked separately. A clean call accepts clean or glassy water. Unconfirmed and missing labels stay ungraded. The Flagler window is a relative ranking, so one visit alone can’t tell us if it was the day’s best time.</p>
 <p id="coverage"></p></details>
@@ -252,13 +252,13 @@ function beach(cutoff){
  const n=paired.length
  el("paired").replaceChildren()
  stat("Paired visits",n,"paired")
- stat("App matches",n?paired.filter(r=>r.grades.surface==="match").length+" / "+n:"—","paired")
- stat("Local matches",n?paired.filter(r=>r.local.grade==="match").length+" / "+n:"—","paired")
+ stat("Old rules",n?paired.filter(r=>r.grades.surface==="match").length+" / "+n:"—","paired")
+ stat("Flagler",n?paired.filter(r=>r.local.grade==="match").length+" / "+n:"—","paired")
  el("pairNote").textContent=n?"Same visits for both calls. Each score counts exact surface matches, with glassy accepted for clean.":"Waiting for a confirmed visit with both calls on file."
  el("version").textContent=data.surfaceVersion
  const next=data.nextSurface
  el("next").hidden=!next
- if(next)el("next").textContent="Next local forecast · "+time(next.start)+" ET · "+(next.label||"No call")+" · "+next.reason
+ if(next)el("next").textContent="Next Studio forecast · "+time(next.start)+" ET · "+(next.label||"No call")+" · "+next.reason
  stat("Confirmed",visits.filter(r=>r.confirmed).length)
  for(const [key,label] of [["size","Size matches"],["surface","Surface matches"]]){
   const graded=visits.filter(r=>r.confirmed&&r.grades[key])
@@ -271,7 +271,7 @@ function beach(cutoff){
   const head=add(box,"div","","row")
   add(head,"strong",time(r.at))
   add(head,"small",({video:"Video",siri:"Siri",note:"Note"})[r.source]+(r.confirmed?" · Confirmed":" · Needs review"))
-  for(const [k,label] of [["size","Size"],["surface","App surface"]]){
+  for(const [k,label] of [["size","Size"],["surface","Old rules"]]){
    const line=add(box,"div","","row")
    add(line,"span",label+" · "+(r.expected[k]||"—")+" → "+(r.labels[k]||"—"),"label")
    const grade=r.grades[k]
@@ -279,10 +279,10 @@ function beach(cutoff){
   }
   if(r.local){
    const line=add(box,"div","","row")
-   add(line,"span","Local surface · "+r.local.label+" → "+(r.labels.surface||"—"),"label")
+   add(line,"span","Flagler · "+r.local.label+" → "+(r.labels.surface||"—"),"label")
    const grade=r.local.grade
    add(line,"span",grade==="match"?"Match":grade==="miss"?"Miss":"Ungraded","pill "+(grade||""))
-   add(box,"small",["Local "+time(r.local.issued),r.local.reason,r.appIssued?"App "+time(r.appIssued):"No eligible app call"].join(" · "))
+   add(box,"small",["Flagler "+time(r.local.issued),r.local.reason,r.appIssued?"Old rules "+time(r.appIssued):"No eligible baseline"].join(" · "))
   }
   const desc=({best:"Inside top window",alternative:"Inside alternate window",outside:"Outside ranked windows",no_pick:"No ranked window",other_spot:"Outside Flagler",no_daylight:"No daylight coverage"})[r.slot]||"No earlier window forecast"
   add(box,"p",[desc,r.labels.organization,r.labels.rides].filter(Boolean).join(" · "),"sub")

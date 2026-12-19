@@ -140,10 +140,29 @@ def assess(payload, catalog, forecasts, *, sources=("video",)):
     labels = {k:v for k,v in report["labels"].items() if v in LABELS.get(k, ())}
     confirmed = report["confirmed"] is True
     reviewed = labels if confirmed else {}
-    region = regional(payload.get("evidence") or {}, catalog, observed, reviewed)
+    evidence = payload.get("evidence") or {}
+    version = evidence.get("modelVersion")
+    # Keep the reference series stable across the cutover. For a live Flagler
+    # call use its actual published surface and the baseline frozen alongside
+    # it, even when the Studio happened to fetch a different grid revision.
+    baseline = evidence
+    if version and version != "surf-rules-v1":
+        baseline = dict(issuedAt=evidence.get("issuedAt"),line=evidence.get("baselineLine"))
+    region = regional(baseline, catalog, observed, reviewed)
     flagler = window(forecasts, observed, report["spot"])
+    local = None
+    if not version:
+        local = surface_call(flagler,region,observed,reviewed)
+    elif (version == surface.VERSION and report["spot"] == "Flagler Avenue"
+          and evidence.get("surface") in surface.LABELS and evidence.get("issuedAt")):
+        issued = timestamp(evidence["issuedAt"])
+        if 0 < observed-issued < 900:
+            label = evidence["surface"]
+            result = grade(label,reviewed.get("surface"))
+            local = dict(label=label,version=version,reason="Live app call",grade=result,
+                         issued=issued,paired=bool(result and region.get("grades",{}).get("surface")))
     return dict(observed=observed, revision=report["revision"], confirmed=confirmed, labels=labels,
-                regional=region,flagler=flagler,local=surface_call(flagler,region,observed,reviewed))
+                regional=region,flagler=flagler,local=local)
 
 
 def finished(path):

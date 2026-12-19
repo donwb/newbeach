@@ -112,3 +112,22 @@ class SurfaceTests(unittest.TestCase):
             self.assertEqual(row,dict(video,source=source))
             self.assertNotIn("private note",json.dumps(row))
             self.assertNotIn("test phrase",json.dumps(row))
+
+    def test_live_cutover_grades_published_surface_against_original_rules(self):
+        self.save(600,"Clean")
+        doc=payload()
+        doc["evidence"].update(modelVersion=surface.VERSION, baselineLine="test phrase",
+                               line="new textured line",surface="Textured")
+        doc["report"]["labels"]["surface"]="Textured"
+        d=self.compare(doc)
+        self.assertEqual(d["regional"]["grades"]["surface"],"miss")
+        self.assertEqual(d["local"]["label"],"Textured")
+        self.assertEqual(d["local"]["grade"],"match")
+        self.assertTrue(d["local"]["paired"])
+        doc["evidence"].pop("baselineLine")
+        self.assertFalse(self.compare(doc)["local"]["paired"])
+        doc["evidence"]["modelVersion"]="surf-rules-v1"
+        self.assertIsNone(self.compare(doc)["local"])
+        doc["evidence"]["modelVersion"]=surface.VERSION
+        doc["evidence"]["issuedAt"]=doc["report"]["observedAt"]
+        self.assertIsNone(self.compare(doc)["local"])
