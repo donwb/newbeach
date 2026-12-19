@@ -12,7 +12,7 @@ import collect
 import evaluate
 
 LABEL = "com.donwb.surf-review"
-FILES = ("evaluate.py","visual.py","collect.py","windows.py")
+FILES = ("evaluate.py","visual.py","collect.py","windows.py","surface.py")
 
 
 def agent(root, ffmpeg):

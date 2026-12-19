@@ -12,7 +12,7 @@ import collect
 import forecast as f
 
 LABEL = "com.donwb.surf-collector"
-FILES = ("forecast.py","windows.py","window.html","collect.py")
+FILES = ("forecast.py","surface.py","windows.py","window.html","collect.py")
 
 
 def freeze(history):

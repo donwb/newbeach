@@ -64,7 +64,8 @@ class CollectorTests(unittest.TestCase):
             status = c.collect(self.folder)
             windows.assert_called_once()
             ponce.assert_not_called()
-            self.assertEqual(status["windows"],dict(issued=START+60, version=w.VERSION))
+            self.assertEqual(status["windows"],dict(issued=START+60, version=w.VERSION,
+                                                    surface_version=w.surface.VERSION))
 
     def test_immutable_archive_and_preview_refresh(self):
         path = self.folder/"history"/"sample"

@@ -53,16 +53,18 @@ def collect_ponce(folder):
     now = datetime.now(w.UTC).replace(microsecond=0)
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
-        f.fetch(work, now, start=now-timedelta(hours=48), timeout=20)
+        sources = f.fetch(work, now, start=now-timedelta(hours=48), timeout=20, live=True)
         raw = {k: (work/(k+".json")).read_text() for k in [*f.FIELDS, "nsb", "tide"]}
-    tables = {k: f.station_data(json.loads(raw[k]), k) for k in f.FIELDS}
+        raw.update({p.name:p.read_text() for p in work.glob("*.txt")})
+    tables = f.live_tables(raw)
     issue = epoch()
     call = f.forecast(tables, json.loads(raw["nsb"]), json.loads(raw["tide"]), issue, results, models)
     call["model_sha256"] = hashlib.sha256(model_bytes).hexdigest()
+    call["feeds"] = sources
     call["sha256"] = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in raw.items()}
     save(folder/"inputs"/f"input-{issue}.json.gz", gzip.compress(encode(raw)))
     save(folder/f"issue-{issue}.json", encode(call))
-    return dict(issued=issue, method=call["forecasts"][0]["method"])
+    return dict(issued=issue, method=call["forecasts"][0]["method"], feeds=sources)
 
 
 def grade_ponce(folder, issue):
@@ -100,7 +102,8 @@ def collect_windows(folder):
     snapshot = dict(issue=issue, docs=docs, call=call, original=report)
     save(folder/"windows"/f"snapshot-{issue}.json.gz", gzip.compress(encode(snapshot)))
     save(folder/"windows"/"window.html", w.render(report).encode(), replace=True)
-    return dict(issued=issue, rip=[d["rip"] for d in report["days"]],
+    return dict(issued=issue, surface_version=report["surface_version"],
+                rip=[d["rip"] for d in report["days"]],
                 reasons=sorted({r["reason"] for d in report["days"] for r in d["rows"] if r["reason"]}))
 
 
@@ -118,13 +121,15 @@ def collect(folder):
         status.update(checked=epoch(), errors={})
         for name, interval, capture in [("ponce",3600,collect_ponce), ("windows",1800,collect_windows)]:
             last = status.get(name, {})
-            changed = name == "windows" and last.get("version") != w.VERSION
+            changed = name == "windows" and (last.get("version") != w.VERSION or
+                                             last.get("surface_version") != w.surface.VERSION)
             if not changed and not due(epoch(), last.get("issued", 0), interval):
                 continue
             try:
                 status[name] = capture(folder)
                 if name == "windows":
                     status[name]["version"] = w.VERSION
+                    status[name]["surface_version"] = w.surface.VERSION
                 save(path, encode(status), replace=True)
             except Exception as e:
                 status["errors"][name] = str(e)
@@ -158,7 +163,8 @@ def match(folder, observed):
             for row in day["rows"]:
                 if row["start"] <= observed < row["end"]:
                     return dict(issued=issued, lead_minutes=(observed-issued)//60,
-                                version=report["version"], rip=day["rip"], row=row, windows=day["windows"])
+                                version=report["version"], surface_version=report.get("surface_version"),
+                                rip=day["rip"], row=row, windows=day["windows"])
             # A newer issue partway through the observed half hour starts at
             # the next boundary. Only it may be skipped for an earlier issue.
             if day["date"] == datetime.fromtimestamp(observed, w.ET).date().isoformat():

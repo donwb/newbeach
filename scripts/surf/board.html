@@ -58,6 +58,11 @@ th{color:var(--foam);font-weight:550}td:first-child{white-space:nowrap}
 .statline b{font-size:26px;letter-spacing:-.04em;display:block}
 .statline small{display:block}
 #log{margin:14px 0;max-height:510px;overflow:auto}
+.compare{margin:14px 0;background:#eef4ed;border-radius:14px;padding:16px}
+.compare .eyebrow{color:var(--teal)}
+.compare .statline{margin:10px 0}
+#next{border-top:1px solid #cdded3;margin-top:12px;padding-top:10px;font-size:14px}
+#feeds{display:block;margin:8px 0}
 article{border-top:1px solid var(--line);padding:14px 0 4px}
 article .row{padding:4px 0}
 article .label{font-weight:650}
@@ -129,13 +134,21 @@ select{background:#e5ebe6;border-radius:9px;padding:9px 13px;appearance:auto}
 <select id="source" aria-label="Report source"><option value="all">All sources</option><option value="video">Video</option><option value="siri">Siri</option><option value="note">Notes</option></select></div>
 <div class="statline" id="summary"></div>
 <p class="sub">Regional calls compared with confirmed field labels.</p>
+<div class="compare">
+<div class="eyebrow">Flagler Avenue · Surface comparison</div>
+<div class="statline" id="paired"></div>
+<small id="pairNote"></small>
+<p id="next" hidden></p>
+</div>
 <div id="log"></div>
 <details><summary>How field reports are graded</summary>
+<p>The app’s regional call must be under 15 minutes old. The local call must cover the visit and be no more than 90 minutes old. Only confirmed Flagler surface observations with both predictions count toward the comparison. Both calls must predate the observation. Earlier reports stay in the regional totals.</p>
+<small id="version"></small>
 <p>Size and surface are checked separately. A clean call accepts clean or glassy water. Unconfirmed and missing labels stay ungraded. The Flagler window is a relative ranking, so one visit alone can’t tell us if it was the day’s best time.</p>
 <p id="coverage"></p></details>
 </section>
 <section class="panel"><div class="row"><h2>Studio status</h2><span class="pill" id="status"></span></div>
-<div id="health"></div><small id="verified"></small></section>
+<div id="health"></div><small id="feeds"></small><small id="verified"></small></section>
 </div>
 <footer class="sub">Only forecasts issued before the observation count. Buoy height and breaking wave size are evaluated separately.</footer>
 </main>
@@ -230,11 +243,22 @@ new ResizeObserver(chart).observe(el("chart"))
 function beach(cutoff){
  const visits=data.reports.filter(r=>r.at>=cutoff&&(el("source").value==="all"||r.source===el("source").value))
  el("summary").replaceChildren()
- function stat(name,value){
-  const s=add(el("summary"),"div","")
+ function stat(name,value,area="summary"){
+  const s=add(el(area),"div","")
   add(s,"b",value)
   add(s,"small",name)
  }
+ const paired=visits.filter(r=>r.confirmed&&r.local?.paired)
+ const n=paired.length
+ el("paired").replaceChildren()
+ stat("Paired visits",n,"paired")
+ stat("App matches",n?paired.filter(r=>r.grades.surface==="match").length+" / "+n:"—","paired")
+ stat("Local matches",n?paired.filter(r=>r.local.grade==="match").length+" / "+n:"—","paired")
+ el("pairNote").textContent=n?"Same visits for both calls. Each score counts exact surface matches, with glassy accepted for clean.":"Waiting for a confirmed visit with both calls on file."
+ el("version").textContent=data.surfaceVersion
+ const next=data.nextSurface
+ el("next").hidden=!next
+ if(next)el("next").textContent="Next local forecast · "+time(next.start)+" ET · "+(next.label||"No call")+" · "+next.reason
  stat("Confirmed",visits.filter(r=>r.confirmed).length)
  for(const [key,label] of [["size","Size matches"],["surface","Surface matches"]]){
   const graded=visits.filter(r=>r.confirmed&&r.grades[key])
@@ -247,11 +271,18 @@ function beach(cutoff){
   const head=add(box,"div","","row")
   add(head,"strong",time(r.at))
   add(head,"small",({video:"Video",siri:"Siri",note:"Note"})[r.source]+(r.confirmed?" · Confirmed":" · Needs review"))
-  for(const [k,label] of [["size","Size"],["surface","Surface"]]){
+  for(const [k,label] of [["size","Size"],["surface","App surface"]]){
    const line=add(box,"div","","row")
    add(line,"span",label+" · "+(r.expected[k]||"—")+" → "+(r.labels[k]||"—"),"label")
    const grade=r.grades[k]
    add(line,"span",grade==="match"?"Match":grade==="miss"?"Miss":"Ungraded","pill "+(grade||""))
+  }
+  if(r.local){
+   const line=add(box,"div","","row")
+   add(line,"span","Local surface · "+r.local.label+" → "+(r.labels.surface||"—"),"label")
+   const grade=r.local.grade
+   add(line,"span",grade==="match"?"Match":grade==="miss"?"Miss":"Ungraded","pill "+(grade||""))
+   add(box,"small",["Local "+time(r.local.issued),r.local.reason,r.appIssued?"App "+time(r.appIssued):"No eligible app call"].join(" · "))
   }
   const desc=({best:"Inside top window",alternative:"Inside alternate window",outside:"Outside ranked windows",no_pick:"No ranked window",other_spot:"Outside Flagler",no_daylight:"No daylight coverage"})[r.slot]||"No earlier window forecast"
   add(box,"p",[desc,r.labels.organization,r.labels.rides].filter(Boolean).join(" · "),"sub")
@@ -281,14 +312,17 @@ function health(){
  el("status").className="pill "+(issues.length?"error":pending?"":"match")
  const outdated=Date.now()/1000-data.now>900
  el("warning").hidden=!issues.length&&!outdated
- el("warning").textContent=outdated?"This view is over 15 minutes old. Refresh to check current results.":"Check "+issues.map(s=>s.name).join(", ")+". Results may be incomplete."
+ const backupOnly=issues.every(s=>["Encrypted backup","Local fallback"].includes(s.name))
+ el("warning").textContent=outdated?"This view is over 15 minutes old. Refresh to check current results.":backupOnly?"Check the Elements backup. See Studio status below.":"Check "+issues.map(s=>s.name).join(", ")+". Results may be incomplete."
  el("health").replaceChildren()
  for(const h of data.health){
   const line=add(el("health"),"div","","row")
   add(line,"span",h.name,"dot "+h.state)
   add(line,"small",h.state==="pending"?"Awaiting API":(h.state==="late"?"Late · ":h.state==="error"?"Check · ":"")+(h.at?time(h.at,data.now-h.at>=86400):"No check yet"))
  }
- el("verified").textContent=data.verified?"Backup verified "+time(data.verified):"Backup verification pending"
+ el("feeds").textContent=Object.entries(data.feeds).map(([id,name])=>id+" "+name).join(" · ")
+ el("verified").textContent=(data.backupError?"Backup failed during "+data.backupError+" check. ":"")+(data.verified?"Last verified "+time(data.verified):"Backup verification pending")
+ if(data.nextSurface&&Date.now()/1000>data.nextSurface.start)el("next").hidden=true
 }
 health()
 render()

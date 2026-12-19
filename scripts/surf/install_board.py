@@ -9,7 +9,7 @@ import sys
 import collect
 from protect import ROOT
 
-FILES = ("board.py","board.html","protect.py","evaluate.py","collect.py","windows.py")
+FILES = ("board.py","board.html","protect.py","evaluate.py","collect.py","windows.py","surface.py")
 
 
 def plist(mode):
@@ -18,6 +18,9 @@ def plist(mode):
                 StandardOutPath="/dev/null",StandardErrorPath="/dev/null")
     if mode=="serve":
         spec.update(KeepAlive=True,ThrottleInterval=10)
+    elif mode=="backup":
+        spec.update(StartInterval=900,ProgramArguments=[
+            sys.executable,"-B",str(ROOT/"protect.py"),"--scheduled"])
     else:
         spec.update(StartInterval=300,ProcessType="Background")
     return plistlib.dumps(spec)
@@ -29,7 +32,7 @@ def install():
     if not username or who["Self"].get("Tags"):
         raise ValueError("Expected an untagged user-owned device")
     agents = Path.home()/"Library/LaunchAgents"
-    paths = {m: agents/f"com.donwb.surf-{m}.plist" for m in ("serve","monitor")}
+    paths = {m: agents/f"com.donwb.surf-{m}.plist" for m in ("serve","monitor","backup")}
     if any(path.exists() for path in paths.values()):
         raise FileExistsError("Existing jobs must be updated in place")
     ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)

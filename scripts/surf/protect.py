@@ -1,10 +1,12 @@
 """Incremental encrypted backup of the Studio surf datasets to a pinned local volume."""
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
 import plistlib
 import secrets
+import shutil
 import subprocess
 import time
 
@@ -32,8 +34,13 @@ def target():
 
 def restic(*args):
     target()
-    return subprocess.check_output([RESTIC,"-r",str(REPO),"--password-file",str(KEY),
-                                    "--no-cache",*args],timeout=3600)
+    return invoke(REPO,*args)
+
+
+def invoke(repo,*args):
+    timeout = {"cat": 45, "backup": 900}.get(args[0], 3600)
+    return subprocess.check_output([RESTIC,"-r",str(repo),"--password-file",str(KEY),
+                                    "--no-cache",*args],timeout=timeout)
 
 
 def initialize():
@@ -55,32 +62,69 @@ def sources():
     return paths
 
 
-def backup(force=False):
-    prev = json.loads(STAMP.read_bytes()) if STAMP.exists() else {}
+def backup(force=False, *, fallback=False):
+    # Manual and scheduled runs must never race when updating the last good snapshot.
+    with STAMP.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            return run_backup(force, STAMP, ROOT/"repo.id", restic, target)
+        except Exception:
+            if fallback:
+                # Keep the external failure visible even after a local success.
+                local_backup()
+            raise
+
+
+def local_backup():
+    """Independent on-disk snapshots during drive outages. Never initialize on Elements."""
+    repo, pin = ROOT/"local-restic", ROOT/"local.id"
+    def check_local():
+        if repo.is_symlink() or pin.is_symlink() or not KEY.is_file():
+            raise ValueError("Invalid fallback location or key")
+        if shutil.disk_usage(ROOT).free < 20*1024**3:
+            raise OSError("Low space for local backup")
+    def local(*args):
+        check_local()
+        return invoke(repo,*args)
+    check_local()
+    if not repo.exists() and not pin.exists():
+        local("init")
+        save(pin,json.loads(local("cat","config"))["id"].encode())
+    if not pin.is_file() or not repo.is_dir():
+        raise ValueError("Missing fallback repository or identity")
+    return run_backup(False, ROOT/"local.json", pin, local, check_local)
+
+
+def run_backup(force, stamp, pin, cmd, check):
+    prev = json.loads(stamp.read_bytes()) if stamp.exists() else {}
+    stage = "drive"
     try:
-        target()
-        if not force and prev.get("ok") and 0 <= time.time()-prev["completed"] < INTERVAL:
+        check()
+        if not force and prev.get("scheduled") and prev.get("ok") and 0 <= time.time()-prev["completed"] < INTERVAL:
             return prev
-        if json.loads(restic("cat","config"))["id"] != (ROOT/"repo.id").read_text():
+        stage = "repository"
+        if json.loads(cmd("cat","config"))["id"] != pin.read_text():
             raise ValueError("wrong_repository")
-        result = restic("backup","--json","--tag","beachsurf","--exclude","*.part",
-                        "--exclude","*.lock","--exclude","*.key","--exclude","*/tmp*/pending",
-                        *map(str,sources()))
+        stage = "snapshot"
+        result = cmd("backup","--json","--tag","beachsurf","--exclude","*.part",
+                     "--exclude","*.lock","--exclude","*.key","--exclude","*/tmp*/pending",
+                     *map(str,sources()))
         last = json.loads(result.splitlines()[-1])
         if last["message_type"]!="summary" or not last.get("snapshot_id"):
             raise ValueError("no_snapshot")
         verified = prev.get("verified",0)
         if time.time()-verified > 7*86400:
-            restic("check","--read-data")
+            stage = "verification"
+            cmd("check","--read-data")
             verified = int(time.time())
-        state = dict(ok=True, completed=int(time.time()), verified=verified,
+        state = dict(ok=True, scheduled=not force, completed=int(time.time()), verified=verified,
                      files=last["total_files_processed"], snapshot=last["snapshot_id"])
     except Exception as error:
-        state = dict(prev,ok=False,failed=int(time.time()),
-                     reason="drive" if isinstance(error,ValueError) else "backup")
-        save(STAMP,encode(state),replace=True)
+        state = dict(prev,ok=False,failed=int(time.time()),reason=stage,
+                     timed_out=isinstance(error,subprocess.TimeoutExpired))
+        save(stamp,encode(state),replace=True)
         raise
-    save(STAMP,encode(state),replace=True)
+    save(stamp,encode(state),replace=True)
     return state
 
 
@@ -88,7 +132,8 @@ if __name__=="__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--init",action="store_true")
+    parser.add_argument("--scheduled",action="store_true")
     args = parser.parse_args()
     if args.init:
         initialize()
-    print(json.dumps(backup(force=True)))
+    print(json.dumps(backup(force=not args.scheduled,fallback=args.scheduled)))

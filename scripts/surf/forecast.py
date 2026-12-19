@@ -3,6 +3,7 @@ import argparse
 import csv
 from datetime import datetime, timedelta, timezone
 import hashlib
+from http.client import HTTPException
 import json
 from pathlib import Path
 from urllib.parse import urlencode
@@ -29,7 +30,70 @@ def ts(text):
     return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
-def fetch(folder, now, start=START, timeout=90):
+def download(url, timeout):
+    req = Request(url, headers={"User-Agent": "Beach Info (https://beach.donwb.com)"})
+    with urlopen(req, timeout=timeout) as response:
+        return response.read()
+
+
+def direct_station(raw, station, start, now):
+    """Convert NDBC realtime2 into the same SI column schema used by the frozen model."""
+    lines = raw.decode("ascii").splitlines()
+    names, units = (line.split() for line in lines[:2])
+    if names[:5] != ["#YY", "MM", "DD", "hh", "mm"] or len(names) != len(units):
+        raise ValueError("Unexpected NDBC header")
+    fields = FIELDS[station].split(",")
+    indexes = [names.index("WDIR" if key == "WD" else key) for key in fields]
+    if [units[i] for i in indexes] != (["m/s","degT"] if station == "41069" else ["m","sec","degT"]):
+        raise ValueError("Unexpected NDBC units")
+    records = {}
+    for line in lines[2:]:
+        parts = line.split()
+        if not parts:
+            continue
+        instant = datetime(*map(int, parts[:5]), tzinfo=UTC)
+        if not start <= instant <= now:
+            continue
+        if len(parts) != len(names):
+            raise ValueError("Incomplete NDBC observation")
+        values = [None if parts[i] == "MM" else float(parts[i]) for i in indexes]
+        if values[-1] == 360:
+            values[-1] = 0.0  # The relay represents due north as zero.
+        if instant in records and records[instant] != values:
+            raise ValueError("Conflicting NDBC observations")
+        records[instant] = values
+    rows = [[station,iso(t.timestamp()),*records[t]] for t in sorted(records)]
+    return dict(table=dict(columnNames=["station","time",*fields],columnUnits=column_units(station),rows=rows))
+
+
+def column_units(station):
+    return [None,"UTC"] + (["m s-1","degrees_true"] if station == "41069" else ["m","s","degrees_true"])
+
+
+def live_station(station, relay, start, now, timeout):
+    """Each station fails over independently. Never substitute a short feed for training history."""
+    for source, url in [("ERDDAP", relay), ("NDBC", f"https://www.ndbc.noaa.gov/data/realtime2/{station}.txt")]:
+        try:
+            raw = download(url, timeout)
+            doc = json.loads(raw) if source == "ERDDAP" else direct_station(raw, station, start, now)
+            a = station_data(doc, station)
+            age = now.timestamp() - a[:,0]
+            if (age < 0).any() or not ((age >= 2700) & (age <= 6300)).any():
+                raise ValueError("Missing eligible station observation")
+            if (not np.isfinite(a[:,1]).all() or (a[:,1] < 0).any()
+                    or np.isinf(a).any() or (a[:,-1] < 0).any() or (a[:,-1] > 360).any()):
+                raise ValueError("Invalid station measurement")
+            data = raw if source == "ERDDAP" else json.dumps(doc,allow_nan=False).encode()
+            return data, source, raw
+        except (OSError, HTTPException, ValueError, TypeError, KeyError, IndexError) as exc:
+            if source == "NDBC":
+                if station != "41070":
+                    # Lost auxiliary features can still produce an honest hold-steady call.
+                    return json.dumps({"unavailable":station}).encode(), "missing", None
+                raise ValueError(f"{station} unavailable on relay and NDBC") from exc
+
+
+def fetch(folder, now, start=START, timeout=90, *, live=False):
     """Keep the source responses for exact replay. Reject incomplete downloads."""
     urls = {}
     for station, fields in FIELDS.items():
@@ -42,23 +106,51 @@ def fetch(folder, now, start=START, timeout=90):
         units="english", datum="MLLW", interval="hilo", format="json",
         begin_date=(now-timedelta(days=1)).strftime("%Y%m%d"),
         end_date=(now+timedelta(days=2)).strftime("%Y%m%d")))
+    sources = {}
     for name, url in urls.items():
-        req = Request(url, headers={"User-Agent": "Beach Info (https://beach.donwb.com)"})
-        with urlopen(req, timeout=timeout) as response:
-            data = response.read()
-        doc = json.loads(data)
-        if name in FIELDS:
-            station_data(doc, name)
-        elif not (doc.get("predictions") or doc.get("properties", {}).get("periods")):
-            raise ValueError(f"Missing forecast from {name}")
+        if live and name in FIELDS:
+            data, sources[name], raw = live_station(name, url, start, now, timeout)
+            if sources[name] == "NDBC":
+                (folder / (name + ".txt")).write_bytes(raw)
+        elif live:
+            # These are display context only. A tide or weather outage must
+            # not prevent an independent buoy forecast or grading cycle.
+            try:
+                data = download(url,timeout)
+                doc = json.loads(data)
+                local_context(doc if name=="nsb" else {},doc if name=="tide" else {},
+                              now.timestamp(),now.timestamp())
+                if not (doc.get("predictions") if name=="tide" else doc["properties"]["periods"]):
+                    raise ValueError("Empty context")
+            except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError):
+                data = b'{}'
+        else:
+            data = download(url, timeout)
+            doc = json.loads(data)
+            if name in FIELDS:
+                station_data(doc, name)
+            elif not (doc.get("predictions") or doc.get("properties", {}).get("periods")):
+                raise ValueError(f"Missing forecast from {name}")
         (folder / (name + ".json")).write_bytes(data)
+    return sources
+
+
+def live_tables(raw):
+    """Replay archived inputs, including optional sensors explicitly marked unavailable."""
+    tables = {}
+    for station, fields in FIELDS.items():
+        doc = json.loads(raw[station])
+        if station != "41070" and doc == {"unavailable":station}:
+            tables[station] = np.empty((0,1+len(fields.split(","))))
+        else:
+            tables[station] = station_data(doc, station)
+    return tables
 
 
 def station_data(doc, station):
     table = doc["table"]
     names = ["station", "time"] + FIELDS[station].split(",")
-    units = [None, "UTC"] + (["m s-1", "degrees_true"] if station == "41069"
-                                else ["m", "s", "degrees_true"])
+    units = column_units(station)
     if table["columnNames"] != names or table["columnUnits"] != units:
         raise ValueError(f"Unexpected schema for {station}")
     rows = []
@@ -78,6 +170,8 @@ def station_data(doc, station):
 
 def sample(a, when, before, after):
     """Most recent row in [when-before, when+after]. No future inputs."""
+    if not len(a):
+        return np.full((len(when), a.shape[1]), np.nan)
     idx = np.searchsorted(a[:, 0], when + after, side="right") - 1
     out = a[idx].copy()
     out[(idx < 0) | (out[:, 0] < when - before) | ~np.isfinite(when)] = np.nan
@@ -205,16 +299,16 @@ def compare(stations, lag_minutes=45):
 
 def local_context(weather, tides, issue, target_time):
     """Display forecasts available at issue. Never treat either as a beach observation."""
-    props = weather["properties"]
+    props = weather.get("properties")
     result = {}
-    if 0 <= issue - ts(props["updateTime"]) <= 12*HOUR:
+    if props and 0 <= issue - ts(props["updateTime"]) <= 12*HOUR:
         for p in props["periods"]:
             if ts(p["startTime"]) <= target_time < ts(p["endTime"]):
                 result["wind"] = f"{p['windDirection']} {p['windSpeed']}"
                 result["weather_updated"] = props["updateTime"]
                 break
     events = [(datetime.strptime(e["t"], "%Y-%m-%d %H:%M").replace(tzinfo=UTC).timestamp(), e["type"])
-              for e in tides["predictions"]]
+              for e in tides.get("predictions",[])]
     for (t0, kind0), (t1, kind1) in zip(events, events[1:]):
         if t0 <= target_time < t1 and kind0 != kind1 and t1 - t0 < 10*HOUR:
             result["tide"] = "Rising" if kind1 == "H" else "Falling"

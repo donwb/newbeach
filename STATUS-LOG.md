@@ -3,6 +3,8 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-18
+- Installed per-station NDBC failover and `flagler-surface-v1` on the Studio. The [scorecard](docs/SURF-SCORECARD.md) compares both surface calls on future confirmed visits. Replayed 67 archived version 2 windows with unchanged rankings. The first two visits remain regional-only. No public forecast or client release.
+- Separated the scheduled backup from voice sync. Verified 132-file restores from Elements and the automatic encrypted local fallback. As of 10:16 pm ET the dedicated launchd job still timed out opening the Elements repository. Keep its warning visible until a scheduled external backup succeeds.
 - Verified iOS 1.4.1 (55) as `VALID` and `IN_BETA_TESTING` in App Store Connect. Xcode 27.1 signed the Field Reports upload Live Activity, iOS widget, Watch app and Watch widget. Source through `95a4c86` with the version bump in `3d4446f`. No tvOS upload or App Store submission.
 
 ## 2026-12-17

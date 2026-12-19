@@ -9,6 +9,7 @@ import re
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+import surface
 
 ET = ZoneInfo("America/New_York")
 UTC = timezone.utc
@@ -17,7 +18,8 @@ DURATIONS = (60, 90, 120)
 VERSION = "flagler-window-v2"
 NWS = "https://api.weather.gov/"
 UNITS = {"windSpeed": "wmoUnit:km_h-1", "windDirection": "wmoUnit:degree_(angle)",
-         "windGust": "wmoUnit:km_h-1", "waveHeight": "wmoUnit:m", "wavePeriod": "nwsUnit:s"}
+         "windGust": "wmoUnit:km_h-1", "waveHeight": "wmoUnit:m", "wavePeriod": "nwsUnit:s",
+         "wavePeriod2": "nwsUnit:s"}
 
 
 def stamp(text):
@@ -223,10 +225,26 @@ def check_ponce(row, call, issue):
     row["divergent"] = abs(row["ponce"] - row["height"]) >= 1.5
 
 
+def surface_forecast(row, land, sea):
+    # Earlier slots in this exact grid, including overnight and pre-sunrise.
+    # Never splice in actual conditions retrieved after issuance.
+    history = []
+    for i in range(1,7):
+        t = row["start"] - i*STEP
+        speed, direction = at(land,"windSpeed",t), at(land,"windDirection",t)
+        if (isinstance(speed,(float,int)) and 0 <= speed <= 400
+                and isinstance(direction,(float,int)) and 0 <= direction <= 360):
+            history.append((speed/1.609344,direction))
+        else:
+            history.append(None)
+    secondary = at(sea,"wavePeriod2",row["start"])
+    return surface.predict(row,history,secondary if isinstance(secondary,(int,float)) else None)
+
+
 def build(docs, issue, call=None):
     zones = beach_days(docs["srf"], issue)
     land = grid(docs["land"], issue, ["windSpeed","windDirection","windGust","probabilityOfThunder","weather"])
-    sea = grid(docs["marine"], issue, ["waveHeight","wavePeriod","probabilityOfThunder","weather"])
+    sea = grid(docs["marine"], issue, ["waveHeight","wavePeriod","wavePeriod2","probabilityOfThunder","weather"])
     events = tides(docs.get("tide", {}))
     alerts = docs.get("alerts", {})
     if not alerts.get("updated") or not 0 <= issue-stamp(alerts["updated"]) <= STEP:
@@ -240,13 +258,14 @@ def build(docs, issue, call=None):
             first = (max(zone["sunrise"], issue) + STEP - 1)//STEP*STEP
             for t in range(first, zone["sunset"]-STEP+1, STEP):
                 row = half_hour(t, land, sea, alerts, zone["rip"])
+                row["surface"] = surface_forecast(row, land, sea)
                 row["tide"] = tide_phase(events, t, t+STEP)
                 check_ponce(row, call, issue)
                 rows.append(row)
         turns = [(t, k) for t,k in events if datetime.fromtimestamp(t, ET).date() == date]
         days.append(dict(date=date.isoformat(), **zone, rows=rows, turns=turns,
                          windows={str(m):rank(rows, m, events) for m in DURATIONS}))
-    return dict(version=VERSION, issued=issue, days=days,
+    return dict(version=VERSION, surface_version=surface.VERSION, issued=issue, days=days,
                 sources=dict(surf_id=docs["srf"].get("id"), surf=stamp(docs["srf"]["issuanceTime"]),
                              land=stamp(docs["land"]["properties"]["updateTime"]),
                              sea=stamp(docs["marine"]["properties"]["updateTime"]),

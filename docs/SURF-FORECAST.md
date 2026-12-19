@@ -1,6 +1,20 @@
 # Ponce wave forecast and Flagler surf windows
 
-**Local only · December 17, 2026.** Can we anticipate changes in significant wave height at Ponce before we have enough observations from Flagler Avenue? The answer so far is a modest yes. No app reads these predictions. The regional surf rules, Salty text, official rip risk and ramp model are unchanged.
+**Local only · December 18, 2026.** The Studio predicts wave height at Ponce, ranks Flagler sessions and issues a separate surface call for each daylight half hour. No app reads these predictions. The regional surf rules, Salty text, official rip risk and ramp model are unchanged.
+
+## Local surface comparison
+
+Starting December 18 at 10:10 pm ET, new snapshots contain `flagler-surface-v1` alongside the unchanged `flagler-window-v2` rankings. Each half hour has a label, a reason and, when available, a breakdown of the score in `row.surface`. The private [scorecard](SURF-SCORECARD.md) compares eligible calls against confirmed reports. Old snapshots never get retroactive predictions. Changing the classifier requires a new version and a new comparison cohort.
+
+The initial heuristic assumes a 65° onshore wind bearing. It combines the onshore and cross-shore components, gusts, wind shifts, wave height relative to period, and a short secondary period when available. A three-hour history from the same frozen NWS grid supplies a residual chop estimate with a one-hour half-life. These are modeled winds, including earlier intervals in the grid. A missing interval keeps its original age. The classifier needs at least four prior half hours to call it clean. Missing inputs, flat seas or insufficient evidence can leave a half hour unclassified.
+
+The labels are Clean, Textured, Choppy and Blown out. The score is an experimental rule with provisional thresholds, independent of rip outlooks and session ranking. It does not predict whether waves peel or whether the water is safe. The two initial beach observations informed development and stay outside prospective scoring.
+
+## Buoy feed failover
+
+The hourly collector tries the NOAA ERDDAP relay for each station separately. For transport errors, wrong schema, invalid data or missing eligible observations it tries [NDBC realtime2](https://www.ndbc.noaa.gov/data/realtime2/). Direct wind direction uses WDIR, and north at 360° becomes 0°. The model still uses its original units, a 45-minute delay and a one-hour freshness window after that delay. Inspect `ponce.feeds` in status or `feeds` on an issue. The input archive contains normalized JSON and the original text for direct feeds. Historical training continues to require the full relay history.
+
+If both feeds fail for Cape or offshore wind, a fresh Ponce reading can supply a marked hold-steady forecast. Missing Ponce leaves the previous issue intact for the next retry. Optional tide or local weather outages leave that display context empty. The next successful grade refreshes outstanding matches within 48 hours. No forecasts are fabricated for missed cycles.
 
 ## Automatic collection on the Mac Studio
 

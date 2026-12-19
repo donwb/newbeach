@@ -107,3 +107,56 @@ class ScorecardTests(unittest.TestCase):
             self.assertFalse(p.KEY.is_relative_to(path))
             self.assertFalse((b.evaluate.FIELD/"report.key").is_relative_to(path))
             self.assertFalse((b.evaluate.FIELD/"archive.key").is_relative_to(path))
+
+    def test_monitor_does_not_wait_on_drive(self):
+        with patch.object(b,"voices") as sync, patch.object(p,"backup") as backup:
+            with patch.object(b,"dashboard",return_value=dict(health=[])):
+                b.monitor(self.root)
+        sync.assert_called_once()
+        backup.assert_not_called()
+
+    def test_scheduled_backup_after_timeout_preserves_last_success(self):
+        from subprocess import TimeoutExpired
+        stamp = self.root/"backup.json"
+        (self.root/"repo.id").write_text("expected")
+        with patch.object(p.time,"time",return_value=NOW+8*86400),patch.object(p,"STAMP",stamp),patch.object(p,"ROOT",self.root),patch.object(p,"target"), \
+             patch.object(p,"restic",side_effect=TimeoutExpired("probe",45)):
+            with self.assertRaises(TimeoutExpired):
+                p.backup()
+            state = json.loads(stamp.read_bytes())
+            self.assertEqual(state["completed"],NOW)
+            self.assertTrue(state["timed_out"])
+            self.assertEqual(state["reason"],"repository")
+        with patch.object(p.time,"time",return_value=NOW+8*86400),patch.object(p,"STAMP",stamp),patch.object(p,"ROOT",self.root),patch.object(p,"target"), \
+             patch.object(p,"restic",side_effect=[b'{"id":"expected"}',
+             b'{"message_type":"summary","snapshot_id":"new","total_files_processed":3}',b'']) as cmd:
+            self.assertTrue(p.backup()["ok"])
+            self.assertTrue(p.backup()["scheduled"])
+            self.assertEqual(cmd.call_count,3)
+
+    def test_scheduled_failure_uses_separate_local_state(self):
+        stamp = self.root/"backup.json"
+        def success():
+            self.write("local.json",dict(ok=True,completed=NOW))
+        with patch.object(p,"STAMP",stamp),patch.object(p,"ROOT",self.root), \
+             patch.object(p,"target",side_effect=ValueError("wrong_drive")), \
+             patch.object(p,"local_backup",side_effect=success) as local:
+            with self.assertRaises(ValueError):
+                p.backup(fallback=True)
+        local.assert_called_once()
+        state = {h["name"]:h["state"] for h in self.view()["health"]}
+        self.assertEqual(state["Encrypted backup"],"error")
+        self.assertEqual(state["Local fallback"],"ok")
+        self.assertEqual(self.view()["backupError"],"drive")
+
+    def test_local_repo_is_pinned(self):
+        (self.root/"local.id").write_text("expected")
+        (self.root/"local-restic").mkdir()
+        (self.root/"recovery.key").write_text("fixture")
+        with patch.object(p,"ROOT",self.root),patch.object(p,"KEY",self.root/"recovery.key"), \
+             patch.object(p.shutil,"disk_usage") as usage,patch.object(p,"invoke") as run:
+            usage.return_value.free=100*1024**3
+            run.return_value=b'{"id":"other"}'
+            with self.assertRaises(ValueError):
+                p.local_backup()
+            run.assert_called_once_with(self.root/"local-restic","cat","config")

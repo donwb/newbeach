@@ -13,6 +13,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 from uuid import UUID
 
 import collect
+import surface
 import windows as w
 
 BASE = Path.home()/"Library/Application Support"
@@ -63,6 +64,12 @@ def timestamp(text):
     return instant.timestamp()
 
 
+def grade(expected, actual):
+    if not expected or not actual:
+        return None
+    return "match" if actual == expected or (expected == "Clean" and actual == "Glassy") else "miss"
+
+
 def regional(evidence, catalog, observed, reviewed):
     """Only score the actual saved line, never a reconstruction from later buoy data."""
     issued = evidence.get("issuedAt")
@@ -79,8 +86,7 @@ def regional(evidence, catalog, observed, reviewed):
     for key, expected in (("size",size), ("surface",surface)):
         actual = reviewed.get(key)
         if expected and actual:
-            agree = actual == expected or (expected == "Clean" and actual == "Glassy")
-            grades[key] = "match" if agree else "miss"
+            grades[key] = grade(expected,actual)
     return dict(state="matched", issued=issued, quality=quality, size=size,
                 surface=surface, grades=grades)
 
@@ -103,7 +109,27 @@ def window(folder, observed, spot):
         if span and span["start"] <= observed < span["end"]:
             group = kind
     return dict(**result, state=group, version=found["version"], interval=found["row"],
+                surface_version=found["surface_version"],
                 windows_90=slot, lead_seconds=round(observed-found["issued"], 3))
+
+
+def surface_call(flagler, regional_call, observed, reviewed):
+    """Only compare contemporaneous predictions frozen before a Flagler visit."""
+    version = flagler.get("surface_version")
+    if version != surface.VERSION:
+        return None
+    row = flagler["interval"]
+    lead = observed-flagler["issued"]
+    if not (0 < lead <= 90*60 and row["start"] <= observed < row["end"]):
+        return None
+    result = row.get("surface") or {}
+    label = result.get("label")
+    if label not in surface.LABELS:
+        return None
+    local = grade(label,reviewed.get("surface"))
+    app = regional_call.get("grades",{}).get("surface")
+    return dict(label=label,version=version,reason=result["reason"],grade=local,
+                issued=flagler["issued"],paired=bool(local and app))
 
 
 def assess(payload, catalog, forecasts, *, sources=("video",)):
@@ -113,9 +139,11 @@ def assess(payload, catalog, forecasts, *, sources=("video",)):
     observed = timestamp(report["observedAt"])
     labels = {k:v for k,v in report["labels"].items() if v in LABELS.get(k, ())}
     confirmed = report["confirmed"] is True
+    reviewed = labels if confirmed else {}
+    region = regional(payload.get("evidence") or {}, catalog, observed, reviewed)
+    flagler = window(forecasts, observed, report["spot"])
     return dict(observed=observed, revision=report["revision"], confirmed=confirmed, labels=labels,
-                regional=regional(payload.get("evidence") or {}, catalog, observed, labels if confirmed else {}),
-                flagler=window(forecasts, observed, report["spot"]))
+                regional=region,flagler=flagler,local=surface_call(flagler,region,observed,reviewed))
 
 
 def finished(path):

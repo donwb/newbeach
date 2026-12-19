@@ -13,6 +13,8 @@ from urllib.request import build_opener, Request
 import collect
 import evaluate
 import protect
+import surface
+import windows
 
 ROOT = protect.ROOT
 DATA = collect.ROOT/"data"
@@ -50,10 +52,30 @@ def voices(root=ROOT):
 def public_row(source, comparison):
     # Explicit display fields only. Do not pass through report keys, IDs or free text.
     region, flagler = comparison["regional"], comparison["flagler"]
+    local = comparison.get("local")
+    show = local and local.get("version")==surface.VERSION
     return dict(source=source, at=comparison["observed"], confirmed=comparison["confirmed"],
+                local={k:local[k] for k in ("label","issued","grade","paired","reason")} if show else None,
+                appIssued=evaluate.timestamp(region["issued"]) if region.get("state")=="matched" else None,
                 labels=comparison["labels"], expected={k:region.get(k) for k in ("size","surface")},
                 grades=region.get("grades",{}), slot=flagler["state"],
                 lead=flagler.get("lead_seconds"), rip=flagler.get("rip"))
+
+
+def next_surface(data, issued, now):
+    if not issued or not 0 <= now-issued <= 45*60:
+        return None
+    try:
+        report = windows.read_snapshot(data/"windows"/f"snapshot-{issued}.json.gz")["original"]
+        if report.get("surface_version") != surface.VERSION or report["issued"] != issued:
+            return None
+        for day in report["days"]:
+            for row in day["rows"]:
+                if row["start"] >= now:
+                    call = row["surface"]
+                    return dict(start=row["start"],issued=issued,label=call["label"],reason=call["reason"])
+    except (OSError, ValueError, KeyError, EOFError):
+        return None
 
 
 def scores(path):
@@ -97,8 +119,14 @@ def dashboard(root=ROOT, data=DATA, reviews=evaluate.ROOT, now=None):
     elif check("Voice & notes",voice.get("checked"),20):
         reports.extend(public_row(r["source"],r["comparison"]) for r in voice["entries"])
     check("Encrypted backup",backup.get("completed"),420,backup.get("ok") is False)
+    if backup.get("ok") is False:
+        local = read(root/"local.json",{})
+        check("Local fallback",local.get("completed"),420,local.get("ok") is False)
     check("Health monitor",read(root/"watch.json",{}).get("checked"),20)
     return dict(now=now,health=health,points=rows or [],reports=sorted(reports,key=lambda r:-r["at"]),
+                nextSurface=next_surface(data,windows.get("issued"),now),surfaceVersion=surface.VERSION,
+                feeds=buoy.get("feeds",{}),
+                backupError=backup.get("reason") if backup.get("ok") is False else None,
                 pending=review.get("backlog",0)+sum(r["state"]!="ready" for r in records),
                 voiceLimited=bool(voice and voice.get("limited")),verified=backup.get("verified"))
 
@@ -108,10 +136,6 @@ def monitor(root=ROOT):
         voices(root)
     except Exception:
         pass  # The last successful age is checked independently below.
-    try:
-        protect.backup()
-    except Exception:
-        pass
     path = root/"watch.json"
     previous = read(path,{})
     now = collect.epoch()

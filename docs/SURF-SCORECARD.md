@@ -9,6 +9,12 @@ Open [the Studio scorecard](https://64gig-macstudio.tail951945.ts.net:9443/) fro
 - The beach log compares the saved regional call with user-confirmed size and surface. Unconfirmed labels are visible and excluded from scores. A report inside a top Flagler window describes a single visit. Comparing two windows still requires observations of both. See [the grading conventions](SURF-FORECAST.md#automatic-evaluation-of-video-reports).
 - Tailscale Serve proxies only port 9443 to loopback 8745. The service checks the owner using the [Tailscale Serve identity header](https://tailscale.com/docs/features/tailscale-serve) and rejects missing, repeated and unrelated identities. Trust the Studio itself. Local processes can talk directly to the loopback port. Only the dashboard page is served. Never expose the directory or use Funnel.
 
+## Paired surface forecasts
+
+The Flagler Avenue comparison shows the app’s regional surface call and the experimental local call on exactly the same visits. The regional line must be recognized and less than 15 minutes old. The local prediction must have been issued before the visit, cover its half hour, be no more than 90 minutes old and match the active surface version. A confirmed surface label is required. Clean accepts Clean or Glassy. Other labels require an exact match. The report source and time filters apply to both scores.
+
+Each eligible entry shows issue times and the dominant local factor. App-only reports still count toward regional totals. Changing a label or deleting a report updates both scores when the reviewer or voice reader refreshes. The next forecast is the next available daylight interval from a recent issuance and is separate from the scored visits. This comparison tests two complete forecasting approaches with different lead times. It cannot isolate the contribution of a single input.
+
 ## Voice reports
 
 The protected GET /api/v2/field-reports/labels route returns the latest 1,000 active Siri and note observations. It allows only structured fields, the regional line and issue time. It omits IDs, transcripts, edits to the free text and videos. It uses the existing private report credential and the existing history table. No migration or phone update is required.
@@ -24,19 +30,23 @@ python3 -B "$root/board.py" check
 
 ## Monitor and recovery
 
-Both jobs use the owner's macOS login. After reboot, log in to resume. The monitor runs every five minutes. It checks the collector, recent grading run, video reviewer, optional voice sync and encrypted backup. Check the scorecard for staleness and look for local macOS notifications when monitored failures appear, persist for a day, or clear. Delivery depends on notification settings. There is no remote watchdog for a sleeping or offline Mac. The scorecard calculates age when loaded, including the monitor's own last check.
+The dashboard, monitor and backup jobs use the owner's macOS login. After reboot, log in to resume. The monitor runs every five minutes. It checks the collector, recent grading run, video reviewer, optional voice sync and encrypted backup. Check the scorecard for staleness and look for local macOS notifications when monitored failures appear, persist for a day, or clear. Delivery depends on notification settings. There is no remote watchdog for a sleeping or offline Mac. The scorecard calculates age when loaded, including the monitor's own last check.
 
 ```sh
 root="$HOME/Library/Application Support/BeachSurfBoard"
-for mode in serve monitor; do
+for mode in serve monitor backup; do
   launchctl print "gui/$(id -u)/com.donwb.surf-$mode" | grep -E 'state =|runs =|last exit|run interval'
 done
 python3 -B "$root/board.py" check
 ```
 
-The monitor uses Restic every six hours on the Elements drive. Both the physical volume UUID and repository ID are checked before backup. Missing or substituted drives cause an error and a later retry. Once a week it checks the repository and reads the backup data. The installed recovery key is a random owner-only file at `~/Library/Application Support/BeachSurfBoard/recovery.key`. **Store an independent copy in a trusted password manager.** If the Studio disk fails and no other copy exists, the encrypted repository cannot be recovered. Never paste the key into chat, command arguments or logs.
+The separate `com.donwb.surf-backup` agent checks every 15 minutes and uses Restic every six hours on Elements. It cannot delay voice sync. The repository probe times out after 45 seconds. The dashboard reports the last successful backup time and the stage of a failed attempt. Both the physical volume UUID and repository ID are checked before backup. Missing or substituted drives cause an error and a later retry. Once a week it checks the repository and reads the backup data. The installed recovery key is a random owner-only file at `~/Library/Application Support/BeachSurfBoard/recovery.key`. **Store an independent copy in a trusted password manager.** If the Studio disk fails and no other copy exists, the encrypted repository cannot be recovered. Never paste the key into chat, command arguments or logs.
 
-Snapshots include the public forecast data and models, private derived review files, finished video archive and deletion markers. The backup omits partial uploads, enrollment credentials and the recovery key. The server database and original report text need their own recovery plan. Snapshots persist until explicitly retired. A deletion in the journal does not erase historical encrypted snapshots. Review retained data and available space periodically.
+If Elements fails, the scheduled job also maintains an independent encrypted repository under `BeachSurfBoard/local-restic`, using the same key and its own pinned repository ID. It checks the first snapshot and repeats the integrity check weekly. It skips local writes below 20 GiB free. Local copies can recover deleted files but will be lost with the Studio disk. Both histories persist until explicitly retired. The dashboard keeps the external warning active while showing local status separately. The job exits with a failure for a failed external attempt even if local recovery succeeded.
+
+A manual backup can succeed while macOS blocks a background job from opening the external volume. Check the Studio for a removable-volume access request for the scheduled Python job. Verify the result using `launchctl kickstart "gui/$(id -u)/com.donwb.surf-backup"` and look for both `ok` and `scheduled` set to true in `backup.json`. The local fallback uses `local.json`. To check the fallback restore, set `RESTIC_REPOSITORY="$root/local-restic"` in the recovery commands below.
+
+Snapshots include the public forecast data and models, private derived review files, finished video archive and deletion markers. The backup omits partial uploads, enrollment credentials and the recovery key. The server database and original report text need their own recovery plan. A deletion in the journal does not erase historical encrypted snapshots. Review retained data and available space periodically.
 
 To verify a recovery, restore into a new owner-only directory. Do not overwrite the running receiver. Reconcile current phone and server deletions before reintroducing any clip. Leave deletion markers in place.
 
@@ -58,7 +68,7 @@ The current Studio has already been initialized. Use Python with NumPy, the exis
 ```sh
 python3 -B scripts/surf/protect.py --init
 python3 -B scripts/surf/install_board.py
-for mode in serve monitor; do
+for mode in serve monitor backup; do
   launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.donwb.surf-$mode.plist"
 done
 tailscale serve --bg --https=9443 http://127.0.0.1:8745
