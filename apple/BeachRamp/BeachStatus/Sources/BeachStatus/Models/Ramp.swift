@@ -68,6 +68,11 @@ public struct Ramp: Codable, Identifiable, Hashable, Sendable {
         StatusCategory(rawValue: statusCategory) ?? .closed
     }
 
+    /// Compact wording for boards, widgets and VoiceOver.
+    public var statusLabel: String {
+        category.label(for: accessStatus)
+    }
+
     /// Display name for the ramp, e.g. "BEACHWAY AV" → "Beachway Av",
     /// "27TH AV" → "27th Av".
     public var rampDisplayName: String {
@@ -111,14 +116,31 @@ public enum StatusCategory: String, Codable, CaseIterable, Sendable {
     case limited
     case closed
 
+    private static let permitOnlyStatus = "OPEN - PERMIT HOLDER ONLY"
+
+    /// Short wording shared by the board, TV ledger and watch list.
+    public static func compactRestriction(for accessStatus: String) -> String? {
+        let status = accessStatus.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return status == permitOnlyStatus ? "Permit only" : nil
+    }
+
+    /// The effective category wins, including when the board is closed overnight.
+    public func label(for accessStatus: String) -> String {
+        switch self {
+        case .open: "Open"
+        case .limited: Self.compactRestriction(for: accessStatus) ?? "Limited"
+        case .closed: "Closed"
+        }
+    }
+
     /// Maps a raw county access status string to a category. Mirrors the
     /// server's StatusToCategory so history entries (which carry only the
     /// raw string) can be categorized client-side.
     public init(accessStatus: String) {
-        switch accessStatus.trimmingCharacters(in: .whitespaces).uppercased() {
+        switch accessStatus.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
         case "OPEN":
             self = .open
-        case "4X4 ONLY", "CLOSING IN PROGRESS", "OPEN - ENTRANCE ONLY":
+        case "4X4 ONLY", "CLOSING IN PROGRESS", "OPEN - ENTRANCE ONLY", Self.permitOnlyStatus:
             self = .limited
         default:
             self = .closed

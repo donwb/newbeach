@@ -182,6 +182,7 @@ public enum VerdictBuilder {
     /// is rising means a full closure is coming — say so.
     private static func limitedHeadlinePhrase(_ ramp: Ramp, tide: TideInfo?) -> String {
         let status = normalized(ramp.accessStatus)
+        if let restriction = StatusCategory.compactRestriction(for: status) { return restriction.lowercased() }
         if status == "CLOSING IN PROGRESS" { return "closing now" }
         if status == "OPEN - ENTRANCE ONLY" {
             if let tide, tide.isRising { return "closing soon" }
@@ -194,6 +195,9 @@ public enum VerdictBuilder {
     /// Lowercase status phrase for sublines: "CLOSED FOR HIGH TIDE" →
     /// "closed for high tide", "OPEN - ENTRANCE ONLY" → "entrance only".
     static func statusPhrase(_ accessStatus: String) -> String {
+        if let restriction = StatusCategory.compactRestriction(for: accessStatus) {
+            return restriction.lowercased()
+        }
         var phrase = normalized(accessStatus).lowercased()
         if phrase.hasPrefix("open - ") {
             phrase = String(phrase.dropFirst("open - ".count))

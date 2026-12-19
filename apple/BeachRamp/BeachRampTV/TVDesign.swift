@@ -128,7 +128,8 @@ extension Text {
 /// ledger's Now column and the detail surface's event log. Factual states,
 /// not predictions — safe to word client-side.
 func tvStatusWord(_ raw: String) -> String {
-    switch raw.uppercased().trimmingCharacters(in: .whitespaces) {
+    if let restriction = StatusCategory.compactRestriction(for: raw) { return restriction }
+    return switch raw.uppercased().trimmingCharacters(in: .whitespaces) {
     case "OPEN": "Open"
     case "CLOSED": "Closed"
     case "CLOSED FOR HIGH TIDE": "Closed — high tide"

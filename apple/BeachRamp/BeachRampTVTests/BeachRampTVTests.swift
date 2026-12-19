@@ -10,6 +10,11 @@ import Testing
 import BeachStatus
 @testable import BeachRampTV
 
+@Test func permitOnlyTVLabel() {
+    #expect(tvStatusWord("OPEN - PERMIT HOLDER ONLY") == "Permit only")
+    #expect(tvStatusWord("OPEN - ENTRANCE ONLY") == "Entrance only")
+}
+
 /// The ground is the shared full-brightness SkyPalette; TVSky's ink veils
 /// are what keep type legible on it. These tests pin that contract: for
 /// every sky the sun can produce — sampled at 2° steps on both tracks, not
