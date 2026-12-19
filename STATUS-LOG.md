@@ -3,6 +3,7 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-19
+- [Deployed the county ramp fix](https://github.com/donwb/newbeach/actions/runs/50519439364) at `921bb89` after approval. All 27 live statuses matched the county at 12:55 and 12:56 ET. Crawford Road refreshed both times as permit-only, the board cleared its stale warning and health reported zero failures. The historical gap was left intact.
 - Crawford Road (NS-108) last refreshed at 08:46:57 ET. The county reported permit-only access, which the production status filters skipped. At 12:46 ET all other ramps matched. Local commits `9fae64f` and `921bb89` on `fix/county-ramp-snapshot` fetch the full layer, flag missing ramps and correct a stale warning test. Verified all 27 ramps against the live county layer in a temporary database. Production deployment pending approval.
 - [Deployed the shared Flagler surface call](https://github.com/donwb/newbeach/actions/runs/50511658856) at `c1d2df2`. Verified `flagler-surface-v1` in the live outlook, health 200 and anonymous labels 401. The API runs the classifier independently of the Studio. Buoy size, official rip text and ramp risk retain their original sources. `FLAGLER_SURFACE_ENABLED=false` restores the regional rules.
 - Updated the private Studio comparison to use paired baseline and published calls from the same issue. The Go port reproduced 340 eligible archived intervals in 25 issues. This checks implementation parity. Accuracy still needs more confirmed visits.

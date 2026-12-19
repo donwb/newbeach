@@ -5,14 +5,14 @@ repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
 last_verified: 2026-12-19
-summary: Flagler surface v1 is live on the shared surf line. Internal TestFlight remains on iOS 1.4.1 (55) and tvOS 1.4.1 (52). App Store remains on 1.4.
+summary: The full county ramp feed is live and all 27 ramps matched on two consecutive polls. Flagler surface v1 is live on the shared surf line. Internal TestFlight remains on iOS 1.4.1 (55) and tvOS 1.4.1 (52). App Store remains on 1.4.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
   tvos: 1.4 (47) live since 2026-11-17 (Xcode 27.1, carries the 63c8c15 ledger fix)
   testflight: tvOS 1.4.1 (52) uploaded 2026-12-17 from b360080. iOS 1.4.1 (55) uploaded 2026-12-18 with Watch, widgets and Field Reports upload progress.
   watchos: 1.4 (46) live since 2026-11-17, embedded in the iOS build with its Smart Stack widget
-  web: live since 2026-12-19 (c1d2df2, Flagler surface v1, private Field Reports enabled, service worker v39)
+  web: live since 2026-12-19 (921bb89, full county ramp feed, Flagler surface v1, private Field Reports enabled, service worker v39)
 review: none (1.4 approved and READY_FOR_SALE on both platforms, confirmed 2026-11-17)
 next_dates: []
 blockers: []
