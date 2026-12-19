@@ -67,7 +67,7 @@ Hosted on DigitalOcean App Platform. Push to `main` triggers CI (lint, test, bui
 
 ## Data Sources
 
-- **Ramp status:** Volusia County ArcGIS MapServer (8 status types across ~30 ramps in 5 cities)
+- **Ramp status:** Volusia County ArcGIS MapServer (one snapshot of all vehicle ramps every minute)
 - **Tides:** NOAA Tides & Currents API — Station 8721120 (Daytona Beach Shores, oceanside)
 - **Water temp:** NOAA station 8720218 (Mayport, near Jacksonville). 8721604 (Trident Pier, Canaveral) was averaged in until 2026-12-14; its temperature sensor has reported nothing since at least 2026-11-01
 - **Weather:** NWS api.weather.gov — current conditions + 6-period forecast

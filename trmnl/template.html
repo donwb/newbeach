@@ -173,6 +173,7 @@
     {% when 'CLOSED - CLEARED FOR TURTLES' %}{% assign _short = 'CLOSED-TRTL' %}
     {% when 'CLOSING IN PROGRESS' %}{% assign _short = 'CLOSING' %}
     {% when 'OPEN - ENTRANCE ONLY' %}{% assign _short = 'ENTER ONLY' %}
+    {% when 'OPEN - PERMIT HOLDER ONLY' %}{% assign _short = 'PERMIT ONLY' %}
     {% else %}{% assign _short = ramp.access_status %}
   {% endcase %}
 

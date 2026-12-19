@@ -5,25 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 )
 
-// GIS status values to query (lowercase for the URL).
-var gisStatuses = []string{
-	"open",
-	"closed",
-	"closed for high tide",
-	"4x4 only",
-	"closing in progress",
-	"closed - cleared for turtles",
-	"closed - at capacity",
-	"open - entrance only",
-}
-
 // gisResponse is the top-level JSON response from the ArcGIS MapServer.
 type gisResponse struct {
-	Features []gisFeature `json:"features"`
+	Error *struct {
+		Code int `json:"code"`
+	} `json:"error"`
+	ExceededTransferLimit bool         `json:"exceededTransferLimit"`
+	Features              []gisFeature `json:"features"`
 }
 
 // gisFeature represents a single ramp feature from the GIS endpoint.
@@ -41,19 +32,16 @@ type gisAttributes struct {
 	GeneralLoc   string `json:"GeneralLoc"`
 }
 
-// queryGIS fetches all ramp features with the given status from the GIS endpoint.
-// Retries up to 3 times with exponential backoff on failure.
-func (ing *Ingester) queryGIS(ctx context.Context, status string) ([]gisFeature, error) {
-	// Build the URL with spaces encoded as %20 but single quotes kept raw.
-	encodedStatus := strings.ReplaceAll(status, " ", "%20")
-	fullURL := fmt.Sprintf("https://%s/arcgis/rest/services/Beaches/MapServer/7/query?where=AccessStatus='%s'&outFields=*&f=json",
-		ing.gisHost, encodedStatus)
+// Query the whole ramp layer so a new county status cannot silently drop a ramp.
+func (ing *Ingester) queryGIS(ctx context.Context) ([]gisFeature, error) {
+	fullURL := "https://" + ing.gisHost + "/arcgis/rest/services/Beaches/MapServer/7/query?where=1%3D1" +
+		"&outFields=AccessName,AccessStatus,OBJECTID,City,AccessID,GeneralLoc&returnGeometry=false&f=json"
 
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
 			backoff := time.Duration(1<<uint(attempt-1)) * time.Second
-			ing.logger.Info("retrying GIS query", "status", status, "attempt", attempt+1, "backoff", backoff)
+			ing.logger.Info("retrying GIS query", "attempt", attempt+1, "backoff", backoff)
 
 			select {
 			case <-ctx.Done():
@@ -67,10 +55,10 @@ func (ing *Ingester) queryGIS(ctx context.Context, status string) ([]gisFeature,
 			return features, nil
 		}
 		lastErr = err
-		ing.logger.Warn("GIS query failed", "status", status, "attempt", attempt+1, "err", err)
+		ing.logger.Warn("GIS query failed", "attempt", attempt+1, "err", err)
 	}
 
-	return nil, fmt.Errorf("querying GIS for status %s after 3 attempts: %w", status, lastErr)
+	return nil, fmt.Errorf("querying GIS after 3 attempts: %w", lastErr)
 }
 
 // doGISRequest performs a single HTTP request to the GIS endpoint.
@@ -95,5 +83,11 @@ func (ing *Ingester) doGISRequest(ctx context.Context, reqURL string) ([]gisFeat
 		return nil, fmt.Errorf("decoding GIS response: %w", err)
 	}
 
+	if gisResp.Error != nil {
+		return nil, fmt.Errorf("ArcGIS error %d", gisResp.Error.Code)
+	}
+	if gisResp.ExceededTransferLimit || len(gisResp.Features) == 0 {
+		return nil, fmt.Errorf("incomplete GIS response: %d features, transfer limit exceeded: %t", len(gisResp.Features), gisResp.ExceededTransferLimit)
+	}
 	return gisResp.Features, nil
 }

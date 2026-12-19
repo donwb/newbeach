@@ -126,7 +126,7 @@ const stale = buildVerdict({
 });
 check('stale headline', stale.headline, 'Last known: five open');
 check('stale subline', stale.subline,
-  'County feed unreachable for 14 minutes · retrying every 60s · do not trust this page');
+  'Ramp data last verified 14 minutes ago · retrying every 60s · do not trust this page');
 
 const empty = buildVerdict({ ramps: [] });
 check('empty headline', empty.headline, 'Waiting for county feed');

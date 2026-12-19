@@ -34,8 +34,7 @@ func (ing *Ingester) SetStatusChangeHook(fn func()) {
 }
 
 // Health is a snapshot of the ingester's recent poll outcomes. A poll is
-// "clean" when every GIS status query succeeded and every returned feature
-// was persisted.
+// "clean" when the snapshot covers all known ramps and every feature was saved.
 type Health struct {
 	LastPollAt      time.Time     `json:"last_poll_at"`
 	LastCleanPollAt time.Time     `json:"last_clean_poll_at"`
@@ -110,38 +109,16 @@ func (ing *Ingester) Start(ctx context.Context) {
 	}
 }
 
-// poll queries the GIS endpoint for each known status value and processes
-// the returned features.
+// poll fetches one county snapshot and records whether it was complete.
 func (ing *Ingester) poll(ctx context.Context) {
 	start := time.Now()
-	totalFeatures := 0
-	queriesFailed := 0
-	featuresFailed := 0
-
-	for _, status := range gisStatuses {
-		features, err := ing.queryGIS(ctx, status)
-		if err != nil {
-			queriesFailed++
-			ing.logger.Error("GIS query failed",
-				"status", status,
-				"err", err,
-			)
-			continue
-		}
-
-		totalFeatures += len(features)
-
-		if len(features) > 0 {
-			failed := ing.processFeatures(ctx, features)
-			featuresFailed += failed
-			if failed > 0 {
-				ing.logger.Error("processing features failed",
-					"status", status,
-					"failed", failed,
-					"total", len(features),
-				)
-			}
-		}
+	queriesFailed, featuresFailed := 0, 0
+	features, err := ing.queryGIS(ctx)
+	if err != nil {
+		queriesFailed = 1
+		ing.logger.Error("GIS query failed", "err", err)
+	} else {
+		featuresFailed = ing.processFeatures(ctx, features)
 	}
 
 	duration := time.Since(start)
@@ -158,9 +135,8 @@ func (ing *Ingester) poll(ctx context.Context) {
 
 	ing.logger.Info("poll cycle complete",
 		"duration", duration,
-		"statuses_queried", len(gisStatuses),
 		"queries_failed", queriesFailed,
 		"features_failed", featuresFailed,
-		"total_features", totalFeatures,
+		"total_features", len(features),
 	)
 }

@@ -27,33 +27,36 @@ func TestQueryGIS_Success(t *testing.T) {
 			{
 				"attributes": {
 					"AccessName": "CRAWFORD RD",
-					"AccessStatus": "OPEN",
+					"AccessStatus": "OPEN - PERMIT HOLDER ONLY",
 					"OBJECTID": 124,
 					"City": "New Smyrna Beach",
-					"AccessID": "NSB-002",
+					"AccessID": "NS-108",
 					"GeneralLoc": "2000 S ATLANTIC AV"
 				}
 			}
 		]
 	}`
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/arcgis/rest/services/Beaches/MapServer/7/query", r.URL.Path)
+		assert.Equal(t, "1=1", r.URL.Query().Get("where"))
+		assert.Equal(t, "false", r.URL.Query().Get("returnGeometry"))
+		assert.Equal(t, "json", r.URL.Query().Get("f"))
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(body))
 	}))
 	defer server.Close()
 
-	// Strip the http:// prefix to use as gisHost, and patch the queryGIS to use http.
 	ing := &Ingester{
 		gisHost:    server.Listener.Addr().String(),
 		httpClient: server.Client(),
 		logger:     slog.Default(),
 	}
 
-	// We need to test doGISRequest directly since queryGIS builds the URL with https.
-	features, err := ing.doGISRequest(context.Background(), server.URL+"/arcgis/rest/services/Beaches/MapServer/7/query?where=AccessStatus%3D%27open%27&outFields=*&f=json")
+	features, err := ing.queryGIS(context.Background())
 	require.NoError(t, err)
-	assert.Len(t, features, 2)
+	require.Len(t, features, 2)
+	assert.Equal(t, "OPEN - PERMIT HOLDER ONLY", features[1].Attributes.AccessStatus)
 	assert.Equal(t, "BEACHWAY AV", features[0].Attributes.AccessName)
 	assert.Equal(t, "OPEN", features[0].Attributes.AccessStatus)
 	assert.Equal(t, int64(123), features[0].Attributes.ObjectID)
@@ -62,21 +65,21 @@ func TestQueryGIS_Success(t *testing.T) {
 	assert.Equal(t, "1400 N ATLANTIC AV", features[0].Attributes.GeneralLoc)
 }
 
-func TestQueryGIS_EmptyFeatures(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"features": []}`))
-	}))
-	defer server.Close()
-
-	ing := &Ingester{
-		httpClient: server.Client(),
-		logger:     slog.Default(),
+func TestGISRejectsIncompleteSnapshots(t *testing.T) {
+	for _, body := range []string{
+		`{"features":[]}`,
+		`{"error":{"code":400},"features":[{}]}`,
+		`{"exceededTransferLimit":true,"features":[{}]}`,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(body))
+		}))
+		ing := &Ingester{httpClient: server.Client()}
+		features, err := ing.doGISRequest(context.Background(), server.URL+"/query")
+		server.Close()
+		assert.Error(t, err)
+		assert.Empty(t, features)
 	}
-
-	features, err := ing.doGISRequest(context.Background(), server.URL+"/query")
-	require.NoError(t, err)
-	assert.Empty(t, features)
 }
 
 func TestQueryGIS_ServerError(t *testing.T) {
@@ -114,7 +117,7 @@ func TestQueryGIS_MalformedJSON(t *testing.T) {
 
 func TestQueryGIS_RetryOnFailure(t *testing.T) {
 	callCount := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		if callCount < 3 {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -131,30 +134,8 @@ func TestQueryGIS_RetryOnFailure(t *testing.T) {
 		logger:     slog.Default(),
 	}
 
-	// Call doGISRequest multiple times to simulate what retry logic does.
-	// First two calls fail (503), third succeeds.
-	_, err := ing.doGISRequest(context.Background(), server.URL+"/query")
-	assert.Error(t, err) // 503
-	_, err = ing.doGISRequest(context.Background(), server.URL+"/query")
-	assert.Error(t, err) // 503
-	features, err := ing.doGISRequest(context.Background(), server.URL+"/query")
-	require.NoError(t, err) // success
+	features, err := ing.queryGIS(context.Background())
+	require.NoError(t, err)
 	assert.Len(t, features, 1)
 	assert.Equal(t, 3, callCount)
-}
-
-func TestGISStatuses(t *testing.T) {
-	expected := []string{
-		"open",
-		"closed",
-		"closed for high tide",
-		"4x4 only",
-		"closing in progress",
-		"closed - cleared for turtles",
-		"closed - at capacity",
-		"open - entrance only",
-	}
-
-	assert.Equal(t, expected, gisStatuses)
-	assert.Len(t, gisStatuses, 8)
 }
