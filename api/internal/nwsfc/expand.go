@@ -13,18 +13,20 @@ import (
 // blocks; anything not listed here is ignored on decode.
 type gridpointResponse struct {
 	Properties struct {
-		UpdateTime  string       `json:"updateTime"`
-		Temperature valuedSeries `json:"temperature"`
-		HeatIndex   valuedSeries `json:"heatIndex"`
-		PoP         valuedSeries `json:"probabilityOfPrecipitation"`
-		Thunder     valuedSeries `json:"probabilityOfThunder"`
-		WindSpeed   valuedSeries `json:"windSpeed"`
-		WindGust    valuedSeries `json:"windGust"`
-		SkyCover    valuedSeries `json:"skyCover"`
-		HeatRisk    valuedSeries `json:"heatRisk"`
-		Hazards     hazardSeries `json:"hazards"`
-		WaveHeight  valuedSeries `json:"waveHeight"`
-		WavePeriod  valuedSeries `json:"wavePeriod"`
+		UpdateTime    string       `json:"updateTime"`
+		Temperature   valuedSeries `json:"temperature"`
+		HeatIndex     valuedSeries `json:"heatIndex"`
+		PoP           valuedSeries `json:"probabilityOfPrecipitation"`
+		Thunder       valuedSeries `json:"probabilityOfThunder"`
+		WindDirection valuedSeries `json:"windDirection"`
+		WindSpeed     valuedSeries `json:"windSpeed"`
+		WindGust      valuedSeries `json:"windGust"`
+		SkyCover      valuedSeries `json:"skyCover"`
+		HeatRisk      valuedSeries `json:"heatRisk"`
+		Hazards       hazardSeries `json:"hazards"`
+		WaveHeight    valuedSeries `json:"waveHeight"`
+		WavePeriod2   valuedSeries `json:"wavePeriod2"`
+		WavePeriod    valuedSeries `json:"wavePeriod"`
 	} `json:"properties"`
 }
 

@@ -153,7 +153,9 @@ func TestVoiceLabels(t *testing.T) {
 	require.Equal(t, 401, call(e, "GET", Prefix+"/labels", "wrong", "").Code)
 	require.JSONEq(t, `{"reports":[],"limited":false}`, read().Body.String())
 	at := time.Now().Add(-time.Minute).UTC()
-	require.NoError(t, record(context.Background(), p, predict.SurfIssue{IssuedAt: at.Add(-time.Second), Station: "41113", Report: &predict.SurfReport{Line: "fixture"}}))
+	issue := predict.SurfIssue{IssuedAt: at.Add(-time.Second), Station: "41113", Report: &predict.SurfReport{Line: "fixture", Surface: "Choppy", ModelVersion: predict.FlaglerSurface}}
+	issue.Inputs.Baseline = &predict.SurfReport{Line: "old regional"}
+	require.NoError(t, record(context.Background(), p, issue))
 	put := func(id, source, surface string, revision int) {
 		body := fmt.Sprintf(`{"observedAt":%q,"original":"private words","note":"private edit","confirmed":true,"labels":{"surface":%q},"source":%q,"spot":"Flagler Avenue","revision":%d}`, at.Format(time.RFC3339Nano), surface, source, revision)
 		require.Equal(t, 200, call(e, "PUT", Prefix+"/"+id, testKey, body).Code)
@@ -165,7 +167,7 @@ func TestVoiceLabels(t *testing.T) {
 	r := read()
 	require.Equal(t, 200, r.Code)
 	require.Equal(t, "no-store", r.Header().Get("Cache-Control"))
-	for _, part := range []string{"fixture", "Glassy", "Choppy", "siri", "issuedAt"} {
+	for _, part := range []string{"fixture", "Glassy", "Choppy", "siri", "issuedAt", "baselineLine", "old regional", predict.FlaglerSurface} {
 		require.Contains(t, r.Body.String(), part)
 	}
 	for _, part := range []string{"video", "Textured", "Clean", "private", "original", testID} {
