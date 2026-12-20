@@ -11,6 +11,7 @@
 
 import { escapeHTML, prettyRampName, titleCase, sinceString, clock, categoryFromStatus, easternMidnight } from '../format.js';
 import { statusPhrase, nextExtreme, tideIsRising, reopenEstimate } from '../verdict.js';
+import { isOvernightClosed } from '../horizon.js';
 import { sortRampsForCity } from '../order.js';
 import { curvePoints, renderTideChartSVG } from '../tide.js';
 import { loadIntervals, loadCameras } from '../api.js';
@@ -153,7 +154,8 @@ export function createDetailView(store) {
     }
 
     const name = prettyRampName(ramp.ramp_name);
-    const cat = ramp.status_category || categoryFromStatus(ramp.access_status);
+    const overnight = isOvernightClosed(ramp, s);
+    const cat = overnight ? 'closed' : ramp.status_category || categoryFromStatus(ramp.access_status);
     const city = titleCase(ramp.city || '');
     const cityRamps = sortRampsForCity(
       (s.ramps || []).filter((r) => (r.city || '') === (ramp.city || '')),
@@ -169,11 +171,11 @@ export function createDetailView(store) {
     // Status field band.
     const band = $('#status-band');
     band.className = `status-band is-${cat}`;
-    $('#band-status').textContent = capFirst(statusPhrase(ramp.access_status));
-    $('#band-since').textContent = ramp.status_since
+    $('#band-status').textContent = overnight ? 'Closed overnight' : capFirst(statusPhrase(ramp.access_status));
+    $('#band-since').textContent = !overnight && ramp.status_since
       ? `${s.stale ? 'as of' : 'since'} ${sinceString(new Date(ramp.status_since), s.now)}`
       : '';
-    $('#band-outlook').textContent = serverOutlookLine(ramp, s) || outlookLine(ramp, s);
+    $('#band-outlook').textContent = s.stale ? 'Last known status · Ramp updates delayed' : serverOutlookLine(ramp, s) || outlookLine(ramp, s);
 
     // Beach-wide surf line, rendered verbatim; absent = hidden.
     const surfLine = s.outlook?.surf_report?.line || '';

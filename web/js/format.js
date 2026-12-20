@@ -85,6 +85,7 @@ export function categoryFromStatus(status) {
     case 'OPEN': return 'open';
     case '4X4 ONLY':
     case 'CLOSING IN PROGRESS':
+    case 'OPEN - PERMIT HOLDER ONLY':
     case 'OPEN - ENTRANCE ONLY': return 'limited';
     default: return 'closed';
   }
