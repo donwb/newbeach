@@ -3,6 +3,8 @@
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
 ## 2026-12-19
+- [Deployed Horizon ramp details](https://github.com/donwb/newbeach/actions/runs/50580034993) at `d9e2271`. Service worker v41 and all 23 cached assets matched production. At 11:26 PM ET the oldest of 27 readings was 27 seconds old. Crawford Road and Flagler Avenue returned 8 and 7 intervals respectively over 48 hours.
+- Verified iOS and iPadOS 1.4.1 (58) as `VALID` and `IN_BETA_TESTING`. Build 58 includes Home Screen and Lock Screen widgets and ramp details. The Duo and iPad simulator tests covered pinning, unpinning, switching ramps and returning to the board. Widget previews used sample data. tvOS remains on 56.
 - [Deployed Horizon](https://github.com/donwb/newbeach/actions/runs/50572472055) at `495ee48` with service worker v40. The service worker and all 23 precached assets matched production. The oldest of 27 ramp observations was 19 seconds old. Health, surf, camera roster and tide chart checks passed. The release left the production API unchanged.
 - Verified iOS and iPadOS 1.4.1 (57) as `VALID` and `IN_BETA_TESTING` in App Store Connect. The Studio console signed and uploaded the same build after SSH signing failed. Horizon includes Duo side tabs. tvOS remains on 56.
 - Verified Horizon on tvOS 1.4.1 (56) as `VALID` and `IN_BETA_TESTING` in App Store Connect. Source through `4a13391`, build bump `efa4b9a`. Xcode 27.1 signed and uploaded from the Studio console using the same build number after the background keychain was locked. iOS remains on build 55. No App Store submission.

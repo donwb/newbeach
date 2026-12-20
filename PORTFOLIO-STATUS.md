@@ -5,14 +5,14 @@ repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
 last_verified: 2026-12-19
-summary: Horizon is live on the web and available in internal TestFlight on iPhone and iPad 1.4.1 (57) and Apple TV 1.4.1 (56). All 27 ramps refreshed after deployment. Flagler surface v1 remains live. App Store remains on 1.4.
+summary: Horizon is live on the web and available in internal TestFlight on iPhone and iPad 1.4.1 (58) and Apple TV 1.4.1 (56). All 27 ramps refreshed after deployment. Flagler surface v1 remains live. App Store remains on 1.4.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
   tvos: 1.4 (47) live since 2026-11-17 (Xcode 27.1, carries the 63c8c15 ledger fix)
-  testflight: Horizon verified in internal testing 2026-12-19 on iOS and iPadOS 1.4.1 (57) and tvOS 1.4.1 (56).
+  testflight: Horizon verified in internal testing 2026-12-19 on iOS and iPadOS 1.4.1 (58) and tvOS 1.4.1 (56).
   watchos: 1.4 (46) live since 2026-11-17, embedded in the iOS build with its Smart Stack widget
-  web: live since 2026-12-19 (495ee48, Horizon, full county ramp feed, Flagler surface v1, private Field Reports enabled, service worker v40)
+  web: live since 2026-12-19 (d9e2271, Horizon board and ramp detail, full county ramp feed, Flagler surface v1, private Field Reports enabled, service worker v41)
 review: none (1.4 approved and READY_FOR_SALE on both platforms, confirmed 2026-11-17)
 next_dates: []
 blockers: []
@@ -21,7 +21,7 @@ dispatches:
 ---
 
 ## Top open items
-1. **Check iOS 57 and tvOS 56 before release.** Verify the Duo outer screen side tabs and the iPad layout. Lock the Duo during a video upload and check progress, resumption and verification. Verify stale warnings, Salty and LIVE/STILL camera behavior on hardware, including after 10pm ET. Check Wide on all five cameras, the overnight tide, and the camera strip on Select. See `STATUS-LOG.md` and `docs/CAM-RELAY.md`.
+1. **Check iOS 58 and tvOS 56 before release.** Check Home Screen and Lock Screen widgets on hardware, including a pinned ramp. Verify ramp detail on the Duo outer screen and iPad. Lock the Duo during a video upload and check progress, resumption and verification. Verify stale warnings, Salty and LIVE/STILL camera behavior on hardware, including after 10pm ET. Check Wide on all five cameras, the overnight tide, and the camera strip on Select. See `STATUS-LOG.md` and `docs/CAM-RELAY.md`.
 2. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
 3. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
 4. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.
@@ -40,7 +40,7 @@ dispatches:
 - **The bundle ID is permanently frozen at `com.donwb.BeachRampTV`** for every platform. This was accepted deliberately and users never see it.
 
 ## Recently shipped
-- 2026-12-19. Horizon reached the production web board and internal TestFlight on iPhone, iPad and Apple TV.
+- 2026-12-19. Horizon reached the production web board and ramp detail pages and internal TestFlight on iPhone, iPad and Apple TV. Build 58 includes iPhone and iPad widgets.
 - 2026-12-16. The production board now checks the last clean poll and ramp observations. Salty rotates through 145 lines across 29 groups. Apple build 51 uploaded for testing.
 - 2026-12-14. The water temperature now uses Mayport alone after Trident Pier stopped reporting.
 - 2026-12-11. Ormond-by-the-Sea returned on a new broadcast and the restreamer moved to normal priority.
