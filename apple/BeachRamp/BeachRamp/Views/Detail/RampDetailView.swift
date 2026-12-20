@@ -1,171 +1,101 @@
 import SwiftUI
 import BeachStatus
 
-/// One ramp, in full: status band with the forward-looking line, today's
-/// status band, facts, the tide against this ramp's threshold, its 48-hour
-/// feed, and the other ramps. Pushed on iPhone; sits on the veiled ground —
-/// the sky hero is the board's signature, not repeated here.
+/// The same detail fits a pushed phone page and the resizable iPad panel.
 struct RampDetailView: View {
-    @Bindable var viewModel: BeachViewModel
+    let viewModel: BeachViewModel
     @State var ramp: Ramp
+    @State private var finishedID: String?
+    var close: (() -> Void)? = nil
     @Environment(\.ground) private var ground
     @Environment(\.dismiss) private var dismiss
 
+    // The navigation value is a snapshot. Keep the selected ramp live on refresh.
+    private var current: Ramp {
+        viewModel.ramps.first { $0.accessID == ramp.accessID } ?? ramp
+    }
+
     var body: some View {
-        let t = ground.tokens
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                topBar
-                    .padding(.horizontal, 18)
-
-                Rectangle().fill(t.rule).frame(height: 2)
-
-                header
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                    .padding(.bottom, 14)
-
-                DetailStatusBand(ramp: ramp, projection: viewModel.projection(for: ramp),
-                                 overnight: viewModel.isOvernightClosed(ramp),
-                                 outlookLine: viewModel.isStale ? "Last known status · Ramp updates delayed" : viewModel.outlookLine(for: ramp),
-                                 surfLine: viewModel.outlook?.surfReport?.line)
-
-                TodayStatusBandView(intervals: viewModel.intervalsByRamp[ramp.accessID])
-                    .padding(.horizontal, 18)
-                    .padding(.top, 22)
-
-                FactsGrid(ramp: ramp, nearestCam: viewModel.selectedCamera?.name, scheduleHours: viewModel.scheduleHours)
-                    .padding(.horizontal, 18)
-                    .padding(.top, 22)
-
-                Rectangle().fill(t.rule).frame(height: 2)
-                    .padding(.top, 22)
-
-                threshold
-                    .padding(.horizontal, 18)
-                    .padding(.top, 12)
-
-                Rectangle().fill(t.rule).frame(height: 2)
-                    .padding(.top, 14)
-
-                RampActivityFeed(
-                    rampName: ramp.rampDisplayName,
-                    entries: viewModel.activityByRamp[ramp.accessID] ?? []
-                )
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-
-                Rectangle().fill(t.rule).frame(height: 2)
-                    .padding(.top, 14)
-
-                OtherRampsGrid(
-                    ramps: viewModel.cityRamps,
-                    currentID: ramp.accessID
-                ) { other in
-                    ramp = other
-                    Task { await viewModel.loadDetail(for: other) }
+        let ink = HorizonInk(day: ground.isDay)
+        let selected = current
+        let loading = finishedID != selected.accessID
+        GeometryReader { geo in
+            let wide = geo.size.width >= 610
+            let pad: CGFloat = wide ? 28 : 20
+            VStack(spacing: 0) {
+                controls(selected).padding(.horizontal, pad).padding(.vertical, 5)
+                HorizonRule()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        DetailStatusBand(model: viewModel, ramp: selected, wide: wide)
+                            .padding(.horizontal, pad).padding(.vertical, 22)
+                            .background(LinearGradient(colors: [ink.sea, ink.paper],
+                                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+                        TodayStatusBandView(intervals: viewModel.intervalsByRamp[selected.accessID],
+                                            now: ground.date, loading: loading)
+                            .padding(.horizontal, pad)
+                        FactsGrid(ramp: selected, selectedCam: viewModel.selectedCamera?.name,
+                                  scheduleHours: viewModel.scheduleHours, columns: wide ? 4 : 2)
+                            .padding(.horizontal, pad)
+                        HorizonRule()
+                        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 30))
+                                          : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+                        layout {
+                            tide(selected)
+                            if !wide { HorizonRule() }
+                            RampActivityFeed(entries: viewModel.activityByRamp[selected.accessID], loading: loading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, pad)
+                    }
+                    .padding(.bottom, 22)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-                .padding(.bottom, 32)
+                .id(selected.accessID)
+                HorizonRule()
+                OtherRampsGrid(ramps: viewModel.cityRamps, currentID: selected.accessID) { ramp = $0 }
             }
         }
-        .background {
-            ZStack {
-                ground.skyGradient
-                ground.veil
-            }
-            .ignoresSafeArea()
-        }
+        .foregroundStyle(HorizonInk.cream)
+        .background(ink.paper.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: ramp.accessID) {
-            await viewModel.loadDetail(for: ramp)
+        .task(id: selected.accessID) {
+            await viewModel.loadDetail(for: selected)
+            if !Task.isCancelled { finishedID = selected.accessID }
         }
     }
 
-    private var topBar: some View {
-        let t = ground.tokens
-        return HStack {
-            Button {
-                dismiss()
-            } label: {
-                Text("← All \(shortCity) ramps")
-                    .font(.archivo(15, weight: .bold))
-                    .foregroundStyle(t.accent)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressTintButtonStyle())
-            Spacer()
-            PinToWidgetButton(isPinned: viewModel.isPinned(ramp)) {
-                viewModel.togglePin(ramp)
-            }
-        }
-    }
-
-    /// "New Smyrna Beach" → "New Smyrna" for the back link, mirroring the mock.
-    private var shortCity: String {
-        ramp.cityDisplay.replacingOccurrences(of: " Beach", with: "")
-    }
-
-    private var header: some View {
-        let t = ground.tokens
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(kicker.uppercased())
-                .font(.archivo(10, weight: .bold))
-                .tracking(10 * ArchivoTracking.kicker)
-                .foregroundStyle(t.ink2)
-            Text(ramp.rampDisplayName)
-                .font(.archivo(34, weight: .extraBold))
-                .tracking(34 * ArchivoTracking.rampName)
-                .foregroundStyle(t.ink)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var kicker: String {
-        if let order = ramp.sortOrder {
-            return String(format: "Ramp %02d · %@", order, ramp.cityDisplay)
-        }
-        return ramp.cityDisplay
-    }
-
-    @ViewBuilder
-    private var threshold: some View {
-        let t = ground.tokens
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Tide against this ramp".uppercased())
-                .font(.archivo(10, weight: .bold))
-                .tracking(10 * ArchivoTracking.kicker)
-                .foregroundStyle(t.ink2)
-
-            if let chart = viewModel.tideChart {
-                let window = thresholdWindow
-                let points = TideCurve.points(extremes: chart.highLow, in: window)
-                if points.count >= 2 {
-                    TideCurveShapeView(
-                        points: points,
-                        range: window,
-                        height: 120,
-                        threshold: ramp.closureHeightFt
-                    )
-                } else {
-                    Text("Tide data unavailable")
-                        .font(.archivo(13))
-                        .foregroundStyle(t.ink2)
+    private func controls(_ selected: Ramp) -> some View {
+        HStack(spacing: 10) {
+            if close == nil {
+                Button { dismiss() } label: {
+                    Label("All ramps", systemImage: "chevron.left")
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("detail.back")
+                Spacer(minLength: 0)
             }
-
-            if let feet = ramp.closureHeightFt {
-                Text(String(format: "Dashed line — %.1f ft, the height this ramp closes above.", feet))
-                    .font(.archivo(12))
-                    .foregroundStyle(t.ink2)
+            PinToWidgetButton(isPinned: viewModel.isPinned(selected)) { viewModel.togglePin(selected) }
+            if let close {
+                Spacer()
+                Button(action: close) {
+                    Text("Done").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("detail.done")
             }
         }
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .buttonStyle(.plain).font(.archivo(15, weight: .semiBold)).foregroundStyle(HorizonInk.gold)
     }
 
-    private var thresholdWindow: ClosedRange<Date> {
-        let now = Date()
-        return now.addingTimeInterval(-6 * 3600)...now.addingTimeInterval(18 * 3600)
+    private func tide(_ selected: Ramp) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DetailLabel("Tide at this ramp")
+            HorizonCurve(threshold: selected.closureHeightFt, model: viewModel)
+            if let feet = selected.closureHeightFt {
+                Label(String(format: "Closure threshold · %.1f ft", feet), systemImage: "line.diagonal")
+                    .font(.archivo(13)).foregroundStyle(HorizonInk.coral)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
