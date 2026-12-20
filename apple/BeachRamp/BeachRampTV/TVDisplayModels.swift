@@ -44,11 +44,10 @@ struct WeatherCell: Identifiable, Equatable {
     var id: String { label }
 }
 
-/// The verdict row: an accent bar and two lines of server copy.
+/// Server copy for the ramp summary and city list.
 struct TVVerdictModel: Equatable {
     let headline: String
     let detail: String
-    let barColor: Color
     var aside: String?
 }
 
@@ -68,7 +67,18 @@ struct TVSurfBoxModel: Equatable {
     let line: String
     let period: Int?
     let risk: String?
-    let detail: String
+    let buoyAge: String?
+    var height: Double?
+    var windDirection: String?
+    var windSpeed: String?
+    var water: Double?
+
+    /// Meteorological bearing (direction the forecast wind comes from).
+    var bearing: Double? {
+        let points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+                      "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+        return points.firstIndex(of: windDirection?.uppercased() ?? "").map { Double($0) * 22.5 }
+    }
 
     var headline: String {
         guard let split = line.range(of: ". ") else { return line }

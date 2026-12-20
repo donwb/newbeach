@@ -9,7 +9,6 @@ struct RampsBox: View {
     let city: String
     let rows: [TVRampRowModel]
     let verdict: TVVerdictModel
-    let zoom: Bool
     @Binding var page: Int
     let focus: FocusState<RootFocus?>.Binding
     let onCycleCity: (Int) -> Void
@@ -29,10 +28,10 @@ struct RampsBox: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: zoom ? 7 : 17) {
+        VStack(alignment: .leading, spacing: 17) {
             header
             Text(verdict.headline)
-                .tv(zoom ? 42 : 52, .extraBold, tracking: -0.025)
+                .tv(52, .extraBold, tracking: -0.025)
             Group {
                 if let prediction {
                     Text(prediction).tv(29).minimumScaleFactor(0.75)
@@ -56,7 +55,7 @@ struct RampsBox: View {
         .lineLimit(1)
         .foregroundStyle(TVInk.type)
         .padding(.horizontal, TVMetrics.sidePad)
-        .padding(.top, zoom ? 16 : 32)
+        .padding(.top, 32)
         .onChange(of: rows.map(\.id)) {
             if case .ramp(let id) = focus.wrappedValue,
                let index = rows.firstIndex(where: { $0.id == id }) {
@@ -103,14 +102,14 @@ struct RampsBox: View {
                 let focused = focus.wrappedValue == .ramp(row.id)
                 Button { onSelect(row) } label: {
                     HStack(spacing: 16) {
-                        Text(row.name).tv(zoom ? 28 : 31, .semiBold)
+                        Text(row.name).tv(31, .semiBold)
                         Spacer(minLength: 0)
                         Text(row.nowLabel).tv(28, .bold)
                             .foregroundStyle(row.isClosed ? TVInk.closureText : TVInk.type)
                     }
                     .minimumScaleFactor(0.72)
                     .padding(.horizontal, 14)
-                    .frame(height: zoom ? 54 : 76)
+                    .frame(height: 76)
                     .background(focused ? TVInk.track : Color.clear)
                     .overlay(alignment: .leading) {
                         if focused { Rectangle().fill(TVInk.sand).frame(width: 6) }
