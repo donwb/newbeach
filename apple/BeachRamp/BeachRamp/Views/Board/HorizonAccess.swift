@@ -4,27 +4,41 @@ import BeachStatus
 struct HorizonSummary: View {
     let model: BeachViewModel
     var action: (() -> Void)?
+    var wide = false
 
     var body: some View {
         let verdict = model.verdict()
-        let content = HStack(spacing: 12) {
-            Image(systemName: "car").font(.system(size: 22)).foregroundStyle(HorizonInk.gold)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.ramps.isEmpty ? "Waiting for ramps" : verdict.headline)
-                    .font(.archivo(20, weight: .semiBold)).tracking(-0.5)
-                if !model.ramps.isEmpty && !verdict.subline.isEmpty {
-                    Text(verdict.subline).font(.archivo(13)).foregroundStyle(HorizonInk.dim)
+        let overnight = !model.isStale && (model.isOvernight || model.currentCityVerdict?.state == "overnight")
+        let count = HorizonRampCount(open: model.openCount, total: model.cityRamps.count,
+                                    stale: model.isStale, overnight: overnight)
+        let content = HStack(spacing: wide ? 18 : 11) {
+            Image(systemName: overnight ? "road.lanes" : "car")
+                .font(.system(size: wide ? 30 : 24, weight: .medium))
+                .foregroundStyle(count.accent).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(model.cityRamps.isEmpty ? "Waiting for ramps" : verdict.headline)
+                    .font(.archivo(wide ? 26 : 22, weight: .bold)).tracking(-0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !model.cityRamps.isEmpty && !verdict.subline.isEmpty {
+                    Text(wide ? verdict.subline.replacingOccurrences(of: "\n", with: "  ·  ") : verdict.subline)
+                        .font(.archivo(wide ? 15 : 13)).foregroundStyle(HorizonInk.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 0)
-            if action != nil { Image(systemName: "chevron.right").font(.caption) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Rectangle().fill(count.accent.opacity(0.3)).frame(width: 1, height: 44)
+            count
         }
         .multilineTextAlignment(.leading)
-        .padding(.horizontal, 19).padding(.vertical, 12)
-        .frame(minHeight: 76).contentShape(Rectangle())
+        .padding(.horizontal, wide ? 28 : 17).padding(.vertical, 13)
+        .frame(minHeight: wide ? 88 : 82)
+        .background(LinearGradient(colors: [count.accent.opacity(0.09), .clear, count.accent.opacity(0.13)],
+                                   startPoint: .leading, endPoint: .trailing))
+        .overlay(alignment: .bottom) { Rectangle().fill(count.accent.opacity(0.42)).frame(height: 1) }
+        .contentShape(Rectangle())
         if let action {
             Button(action: action) { content }.buttonStyle(.plain).accessibilityIdentifier("horizon.summary")
+                .accessibilityHint("Show all ramps")
         } else {
             content
         }

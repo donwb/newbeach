@@ -39,6 +39,13 @@ final class BeachRampTVUITests: XCTestCase {
     @MainActor
     func testSelectKeepsWideCameraThroughRamps() throws {
         let camera = focusedID
+        let count = app.descendants(matching: .any)["horizon.openCount"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 8))
+        XCTAssertGreaterThan(count.frame.midX, app.frame.width * 0.85)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Beach status"
+        shot.lifetime = .keepAlways
+        add(shot)
         XCTAssertTrue(focusedButton.label.contains("Wide"))
         remote.press(.select)
         XCTAssertEqual(focusedID, camera)
