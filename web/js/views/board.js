@@ -84,7 +84,16 @@ export function createBoardView(store) {
         </div>
         <div id="cam-tabs" hidden></div>
       </section>
-      <button id="summary" type="button">${icon('car', 27)}<span><strong></strong><small></small></span>${icon('forward', 17)}</button>
+      <button id="summary" type="button" aria-controls="access">
+        ${icon('car', 32)}
+        <span class="summary-copy">
+          <span id="summary-city"></span>
+          <strong id="verdict-headline"></strong>
+          <span id="verdict-subline"></span>
+          <span id="verdict-aside" hidden></span>
+        </span>
+        <span class="ramp-count"><b></b><small>Ramps open</small></span>
+      </button>
       <section class="conditions">
         <div class="surf-read">
           <div class="surf-copy">
@@ -116,15 +125,6 @@ export function createBoardView(store) {
 
         </div>
         <div id="ramp-grid" aria-live="polite"></div>
-        <section class="verdict" id="verdict" data-category="open">
-          <div class="verdict-main">
-            <div class="verdict-text">
-              <h2 id="verdict-headline">&nbsp;</h2>
-              <p class="verdict-sub" id="verdict-subline"></p>
-              <p class="verdict-aside" id="verdict-aside" hidden></p>
-            </div>
-          </div>
-        </section>
       </section>
       <div id="outlook">
         <section class="weekend" id="weekend-section" hidden>
@@ -363,6 +363,15 @@ export function createBoardView(store) {
       limited: inCity.filter((r) => cardCategory(r, s) === 'limited').length,
       closed: inCity.filter((r) => cardCategory(r, s) === 'closed').length,
     };
+    const tally = $('#summary .ramp-count');
+    const total = counts.all;
+    const unknown = !total || s.stale;
+    const overnight = !unknown && (overnightOutlook(s) || cityVerdict(s)?.state === 'overnight');
+    const open = overnight ? 0 : counts.open;
+    tally.querySelector('b').textContent = total ? `${unknown ? '—' : open}/${total}` : '—';
+    tally.setAttribute('aria-label', unknown ? 'Open ramp count unavailable' : `${open} of ${total} ramps open`);
+    $('#summary').dataset.signal = unknown || overnight ? 'muted'
+      : open === total ? 'open' : open === 0 ? 'closed' : 'limited';
     for (const btn of root.querySelectorAll('.filter-btn')) {
       btn.querySelector('.count').textContent = counts[btn.dataset.status];
       btn.setAttribute('aria-pressed', String(btn.dataset.status === s.selectedStatus));
@@ -486,19 +495,8 @@ export function createBoardView(store) {
   const overnightOutlook = (s) =>
     (s.outlook?.ramps || []).find((r) => r.risk === 'closed_now' && r.reason === 'overnight');
 
-  /** The bar color for a server verdict stays a client fact: red only when a ramp is shut. */
-  function serverVerdictCategory(state, ramps) {
-    const cats = ramps.map((r) => r.status_category || categoryFromStatus(r.access_status));
-    const anyClosed = cats.includes('closed');
-    const anyLimited = cats.includes('limited');
-    switch (state) {
-      case 'all_open':
-      case 'golden': return 'open';
-      case 'some_closed': return anyClosed ? 'closed' : 'limited';
-      case 'overnight': return 'limited';
-      default: return anyClosed ? 'closed' : anyLimited ? 'limited' : 'open';
-    }
-  }
+  const cityVerdict = (s) =>
+    s.outlook?.cities?.find((c) => (c.city || '').toUpperCase() === s.selectedCity);
 
   /**
    * The verdict: the server's city copy (outlook.cities) rendered verbatim
@@ -511,13 +509,13 @@ export function createBoardView(store) {
     let verdict = null;
     let aside = '';
     if (!s.stale && ramps.length) {
-      const cv = (s.outlook?.cities || []).find((c) => (c.city || '').toUpperCase() === s.selectedCity);
+      const cv = cityVerdict(s);
       const overnight = overnightOutlook(s);
       if (cv) {
         aside = boardAside(cv, ramps, s.outlook.generated_at);
-        verdict = { category: serverVerdictCategory(cv.state, ramps), headline: cv.headline, subline: cv.detail };
+        verdict = { headline: cv.headline, subline: cv.detail };
       } else if (overnight) {
-        verdict = { category: 'limited', headline: 'Driving is done for today', subline: overnight.detail || overnight.headline };
+        verdict = { headline: 'Driving is done for today', subline: overnight.detail || overnight.headline };
       }
     }
     verdict ??= buildVerdict({
@@ -527,13 +525,10 @@ export function createBoardView(store) {
       now: s.now,
       dataAgeMs: s.stale ? s.dataAgeMs : null,
     });
-    const section = $('#verdict');
-    section.dataset.category = verdict.category;
-    $('#summary strong').textContent = ramps.length ? verdict.headline : 'Waiting for ramps';
-    $('#summary small').textContent = titleCase(s.selectedCity);
+    $('#summary-city').textContent = titleCase(s.selectedCity);
     $('#summary').disabled = !ramps.length;
-    $('#verdict-headline').textContent = verdict.headline;
-    $('#verdict-subline').textContent = verdict.subline;
+    $('#verdict-headline').textContent = ramps.length ? verdict.headline : 'Waiting for ramps';
+    $('#verdict-subline').textContent = ramps.length ? verdict.subline : '';
     $('#verdict-aside').textContent = aside;
     $('#verdict-aside').hidden = !aside;
   }

@@ -41,7 +41,7 @@ body:has(.horizon) #county-note {
   font-size: 11px; letter-spacing: 1.4px; font-weight: 700; text-transform: uppercase;
   line-height: 1.25; color: var(--ink2);
 }
-.horizon > .temperatures, #summary { display: none; }
+.horizon > .temperatures { display: none; }
 #board-clock { border-left: 1px solid var(--rule); padding-left: 24px; font-size: 22px; font-weight: 600; }
 .get-app {
   gap: 7px; min-height: 40px; padding: 0 15px; font-size: 14px; font-weight: 600;
@@ -115,6 +115,37 @@ body:has(#cam-section.expanded) { overflow: hidden; }
 #wave-chart svg { width: 100%; height: auto; }
 #wave-chart span { display: block; text-align: center; padding: 32px; }
 
+/* Keep the city-wide count visible independently of the ramp filters. */
+#summary {
+  --signal: var(--ink2);
+  display: flex; align-items: center; gap: 20px; width: 100%; text-align: left;
+  padding: 16px var(--pad); line-height: 1.25; color: var(--ink);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--signal) 9%, transparent),
+    transparent 58%, color-mix(in srgb, var(--signal) 13%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--signal) 42%, transparent);
+}
+#summary[data-signal=open] { --signal: var(--green); }
+#summary[data-signal=limited] { --signal: var(--gold); }
+#summary[data-signal=closed] { --signal: var(--coral); }
+#summary > svg, .ramp-count b { color: var(--signal); }
+.summary-copy { flex: 1; min-width: 0; }
+#summary-city, .ramp-count small {
+  display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1.1px; color: var(--ink2);
+}
+#verdict-headline { display: block; font-size: 26px; font-weight: 700; letter-spacing: -.6px; margin: 3px 0; }
+#summary:enabled:hover #verdict-headline { color: var(--gold); }
+#verdict-subline, #verdict-aside { color: var(--ink2); font-size: 15px; }
+#verdict-aside { color: var(--gold); }
+#verdict-aside::before { content: ' · '; }
+.ramp-count {
+  display: grid; gap: 3px; justify-items: center; padding-left: 24px;
+  border-left: 1px solid color-mix(in srgb, var(--signal) 30%, transparent);
+}
+.ramp-count b { font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -.04em; }
+.ramp-count small { color: var(--ink); }
+@media (max-width: 360px) { #summary > svg { display: none; } }
+
 /* Access and the secondary forecast. */
 .horizon :is(#access,#outlook,.changes,.apps,.foot) { margin-inline: var(--pad); }
 #access { padding: 25px 0; }
@@ -150,11 +181,6 @@ body:has(#cam-section.expanded) { overflow: hidden; }
 .access-row .state { gap: 7px; color: var(--state); font-weight: 600; grid-column: 1/-1; }
 .state[data-overnight=true],html[data-stale=true] .access-row .state { --state: var(--ink2); }
 .access-row .hint { font-size: 14px; color: var(--ink2); grid-column: 1/-1; }
-.verdict { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 16px; }
-.verdict-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; }
-#verdict-headline { font-size: 19px; font-weight: 600; }
-#verdict-subline,#verdict-aside { margin: 0; color: var(--ink2); font-size: 15px; }
-#verdict-aside { color: var(--gold); font-weight: 400; }
 .horizon .weekend-cols { display: block; }
 .horizon :is(.apps,.app-tile,.foot,.section-head,.wk-day) { border-width: 1px; }
 .horizon .wk-pill { color: #071822; }
@@ -212,14 +238,14 @@ body:has(#cam-section.expanded) { overflow: hidden; }
   .horizon .cam-offline h3 { font-size: 14px; }
   .horizon .cam-offline p { font-size: 11px; }
   #delay { font-size: 12px; }
-  #summary {
-    display: flex; align-items: center; gap: 14px; padding: 15px var(--pad); min-height: 79px;
-    text-align: left; width: 100%; border-block: 1px solid var(--rule);
-  }
-  #summary svg:first-child { color: var(--gold); }
-  #summary span { flex: 1; }
-  #summary strong { display: block; font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.6px; }
-  #summary small { color: var(--ink2); font-size: 13px; }
+  #summary { gap: 11px; padding-block: 13px; }
+  #summary > svg { width: 24px; }
+  #summary-city { font-size: 10px; }
+  #verdict-headline { font-size: 21px; }
+  #verdict-subline, #verdict-aside { font-size: 13px; }
+  .ramp-count { padding-left: 12px; }
+  .ramp-count b { font-size: 29px; }
+  .ramp-count small { font-size: 9px; }
   .horizon .surf-read { display: block; padding-top: 22px; }
   .surf-copy { width: 100%; }
   .eyebrow { font-size: 11px; letter-spacing: 1.5px; }
