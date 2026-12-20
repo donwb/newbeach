@@ -29,6 +29,7 @@ struct LiveCamFullscreenView: View {
         }
         .persistentSystemOverlays(.hidden)
         .onAppear {
+            guard UIDevice.current.userInterfaceIdiom == .phone else { return }
             // Slight delay so the cover's window is key before the request —
             // asking during the presentation transition gets silently denied.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -37,6 +38,7 @@ struct LiveCamFullscreenView: View {
             }
         }
         .onDisappear {
+            guard UIDevice.current.userInterfaceIdiom == .phone else { return }
             OrientationDelegate.orientationMask = .all
             Self.requestOrientation(.portrait)
         }

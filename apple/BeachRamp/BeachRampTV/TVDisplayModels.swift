@@ -62,34 +62,7 @@ struct TVRampRowModel: Identifiable, Equatable {
     let nextLabel: String?
 }
 
-/// Typography only. Preserve the server line, including any further sentences.
-struct TVSurfBoxModel: Equatable {
-    let line: String
-    let period: Int?
-    let risk: String?
-    let buoyAge: String?
-    var height: Double?
-    var windDirection: String?
-    var windSpeed: String?
-    var water: Double?
-
-    /// Meteorological bearing (direction the forecast wind comes from).
-    var bearing: Double? {
-        let points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
-                      "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
-        return points.firstIndex(of: windDirection?.uppercased() ?? "").map { Double($0) * 22.5 }
-    }
-
-    var headline: String {
-        guard let split = line.range(of: ". ") else { return line }
-        return String(line[...split.lowerBound])
-    }
-
-    var aside: String? {
-        guard let split = line.range(of: ". ") else { return nil }
-        return String(line[split.upperBound...])
-    }
-}
+typealias TVSurfBoxModel = HorizonSurf
 
 /// One row of the Beach outlook table.
 struct TVOutlookDayRow: Identifiable, Equatable {

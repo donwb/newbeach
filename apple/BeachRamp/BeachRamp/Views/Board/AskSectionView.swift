@@ -12,14 +12,13 @@ struct AskSectionView: View {
     let city: String?
     /// Bumped by the widget deep link: each new value starts the mic once.
     var listenToken = 0
-    @State private var listenedToken = 0
-    @Environment(\.ground) private var ground
+    var onConsume: () -> Void = {}
     @FocusState private var inputFocused: Bool
     @State private var keyDraft = ""
     @State private var speech = SpeechRecognizer()
 
     var body: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Ask".uppercased())
@@ -70,7 +69,7 @@ struct AskSectionView: View {
     // MARK: - Input
 
     private var askRow: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         return HStack(spacing: 8) {
             micButton
             TextField(speech.isListening ? "Listening…" : "Can I get on the beach this afternoon?", text: $session.draft)
@@ -103,7 +102,7 @@ struct AskSectionView: View {
     /// pause sends it. Accent while listening — a live indicator, not a
     /// closure.
     private var micButton: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         let listening = speech.isListening
         return Button {
             speech.toggle()
@@ -123,7 +122,7 @@ struct AskSectionView: View {
     }
 
     private var tryLine: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         return VStack(alignment: .leading, spacing: 4) {
             Text("Try".uppercased())
                 .font(.archivo(10, weight: .bold))
@@ -150,7 +149,7 @@ struct AskSectionView: View {
     }
 
     private var keyEntry: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         return VStack(alignment: .leading, spacing: 8) {
             Text(session.errorText ?? "Ask is locked. Enter the chat key once; it is kept in the Keychain.")
                 .font(.archivo(13))
@@ -187,7 +186,7 @@ struct AskSectionView: View {
     // MARK: - Answer
 
     @ViewBuilder private var answer: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         if session.isPending {
             Text("Checking the outlook…")
                 .font(.archivo(14, weight: .bold))
@@ -205,7 +204,7 @@ struct AskSectionView: View {
     }
 
     @ViewBuilder private var links: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         if session.latestReply != nil || session.hasKey {
             HStack(spacing: 6) {
                 if session.latestReply != nil, !session.isPending {
@@ -235,8 +234,9 @@ struct AskSectionView: View {
     /// Start the mic for a deep-link request that has not been served yet
     /// (the token can arrive before or after this view appears).
     private func listenIfRequested() {
-        guard listenToken > listenedToken, !session.needsKey, !speech.isListening else { return }
-        listenedToken = listenToken
+        guard listenToken > 0 else { return }
+        onConsume()
+        guard !session.needsKey, !speech.isListening else { return }
         session.draft = ""
         speech.start()
     }
@@ -269,10 +269,9 @@ struct AskSectionView: View {
 struct AskAnswerBlock: View {
     let reply: String
     let sources: [ChatSource]
-    @Environment(\.ground) private var ground
 
     var body: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         let (lead, rest) = AskPresentation.splitLead(reply)
         let rows = AskPresentation.newsRows(sources)
         let days = AskPresentation.days(sources)
@@ -361,7 +360,7 @@ struct AskAnswerBlock: View {
 struct PreviewChatTransport: ChatTransport {
     func send(_ request: ChatRequest, key: String) async throws -> ChatResponse {
         try? await Task.sleep(for: .seconds(1))
-        return ChatResponse(reply: PreviewAsk.reply, sources: PreviewAsk.sources)
+        return await ChatResponse(reply: PreviewAsk.reply, sources: PreviewAsk.sources)
     }
 }
 

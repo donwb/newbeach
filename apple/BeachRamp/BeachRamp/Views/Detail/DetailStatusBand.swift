@@ -9,6 +9,7 @@ import BeachStatus
 struct DetailStatusBand: View {
     let ramp: Ramp
     let projection: ClosureProjection?
+    var overnight = false
     /// Server outlook line; wins over `projection` when set.
     var outlookLine: String? = nil
     /// Beach-wide surf line, rendered verbatim; nil when the server has
@@ -19,11 +20,11 @@ struct DetailStatusBand: View {
     @Environment(\.ground) private var ground
 
     private var field: StatusField {
-        StatusField.field(for: ramp.category, isDay: ground.isDay)
+        StatusField.field(for: overnight ? .closed : ramp.category, isDay: ground.isDay)
     }
 
     private var statusWord: String {
-        ramp.statusLabel
+        overnight ? "Closed overnight" : ramp.statusLabel
     }
 
     var body: some View {
@@ -36,7 +37,7 @@ struct DetailStatusBand: View {
                     Text(statusWord)
                         .font(.archivo(statusSize, weight: .extraBold))
                         .foregroundStyle(field.text)
-                    if let since = ramp.statusSince {
+                    if !overnight, let since = ramp.statusSince {
                         Text("since \(SinceFormatter.string(from: since))")
                             .font(.archivo(12))
                             .foregroundStyle(field.text2)
