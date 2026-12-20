@@ -29,7 +29,6 @@ struct BoardiPhoneView: View {
             Tab("Ramps", systemImage: "car", value: Page.ramps) {
                 surface {
                     HorizonSummary(model: viewModel)
-                    HorizonRule()
                     access
                 }
             }

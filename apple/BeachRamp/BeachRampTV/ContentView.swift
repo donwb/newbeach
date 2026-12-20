@@ -235,7 +235,9 @@ struct ContentView: View {
                     palette: horizon, verdict: verdictModel, flashToken: verdictFlashToken,
                     tideChart: viewModel.tideChart, tide: viewModel.tideInfo, now: boardNow,
                     city: rampCityLabel, surf: surfBox, closure: closureSummary,
-                    overnight: viewModel.isOvernight || viewModel.currentCityVerdict?.state == "overnight"
+                    overnight: overnight,
+                    count: HorizonRampCount(open: viewModel.openCount, total: viewModel.displayedRamps.count,
+                                            stale: viewModel.isStale, overnight: overnight)
                 )
             }
         }
@@ -349,6 +351,10 @@ struct ContentView: View {
 
     private var visibleRowIDs: [String] {
         rampRows.dropFirst(rampPage * RampsBox.pageSize).prefix(RampsBox.pageSize).map(\.id)
+    }
+
+    private var overnight: Bool {
+        !viewModel.isStale && (viewModel.isOvernight || viewModel.currentCityVerdict?.state == "overnight")
     }
 
     private var closureSummary: String? {

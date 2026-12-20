@@ -23,6 +23,7 @@ struct BoardiPadView: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             HorizonCamera(model: viewModel, wide: true)
+                            HorizonSummary(model: viewModel, wide: true)
                             if split {
                                 HStack(alignment: .top, spacing: 0) {
                                     HorizonConditions(model: viewModel)
@@ -83,8 +84,6 @@ struct BoardiPadView: View {
 
     private var secondary: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HorizonSummary(model: viewModel)
-            HorizonRule()
             RecentChangesList(entries: viewModel.recentActivity)
             BoardFooterView(updatedAt: viewModel.rampsVerifiedAt)
         }

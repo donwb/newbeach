@@ -3,6 +3,14 @@ import Testing
 @testable import BeachStatus
 
 struct HorizonTests {
+    @MainActor @Test func rampCountDistinguishesClosuresFromMissingData() {
+        #expect(HorizonRampCount(open: 4, total: 5, stale: false, overnight: false).reading == "4/5")
+        #expect(HorizonRampCount(open: 5, total: 5, stale: false, overnight: true).reading == "0/5")
+        #expect(HorizonRampCount(open: 0, total: 5, stale: false, overnight: false).reading == "0/5")
+        #expect(HorizonRampCount(open: 5, total: 5, stale: true, overnight: false).reading == "—/5")
+        #expect(HorizonRampCount(open: 0, total: 0, stale: false, overnight: false).reading == "—")
+    }
+
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func turn(_ hour: Int, _ type: String, _ height: Double?) -> TidePrediction {
