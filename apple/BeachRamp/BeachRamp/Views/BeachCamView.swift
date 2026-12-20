@@ -21,7 +21,7 @@ struct BeachCamView: View {
     var contentMode: ContentMode = .fit
 
     @State private var player: AVPlayer?
-    @State private var isPlaying = true
+    var isPlaying = true
     @State private var isMuted = true
     @State private var failureObserver: BeachCamFailureObserver?
     @State private var stallWatcher: BeachCamStallWatcher?

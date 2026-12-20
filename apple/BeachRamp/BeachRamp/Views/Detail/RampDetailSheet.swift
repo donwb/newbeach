@@ -78,7 +78,8 @@ struct RampDetailSheet: View {
                     DetailStatusBand(
                         ramp: ramp,
                         projection: viewModel.projection(for: ramp),
-                        outlookLine: viewModel.outlookLine(for: ramp),
+                        overnight: viewModel.isOvernightClosed(ramp),
+                        outlookLine: viewModel.isStale ? "Last known status · Ramp updates delayed" : viewModel.outlookLine(for: ramp),
                         surfLine: viewModel.outlook?.surfReport?.line,
                         statusSize: 28
                     )

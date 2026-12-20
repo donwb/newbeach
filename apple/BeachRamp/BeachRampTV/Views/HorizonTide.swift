@@ -1,53 +1,7 @@
 import SwiftUI
 import BeachStatus
 
-/// Four labeled turns, advancing to include the first one after midnight.
-/// Positions follow elapsed time (including on DST nights). Reflected curve
-/// endpoints are drawing aids only and never become forecast labels.
-struct HorizonTideWindow {
-    let turns: [TidePrediction]
-    let next: TidePrediction?
-    let range: ClosedRange<Date>
-    let points: [TideCurve.Point]
-    let direction: String
-
-    init(chart: TideChartData?, tide: TideInfo?, now: Date) {
-        var byTime = [Date: TidePrediction]()
-        for turn in (chart?.highLow ?? []) + (chart?.tomorrowHighLow ?? []) + (tide?.predictions ?? []) {
-            guard turn.type == "H" || turn.type == "L", turn.height?.isFinite != false else { continue }
-            if byTime[turn.time]?.height == nil { byTime[turn.time] = turn }
-        }
-        let all = byTime.values.sorted { $0.time < $1.time }
-        let index = all.firstIndex { $0.time > now } ?? all.count
-        let upcoming = index < all.count ? all[index] : nil
-        next = upcoming
-        let start = max(0, min(index, all.count - 1) - 3)
-        let visible = Array(all.dropFirst(start).prefix(4))
-        turns = visible
-        let left = min(visible.first?.time ?? now, now)
-        let right = max(visible.last?.time ?? now, now)
-        let padding = max(3600, right.timeIntervalSince(left) * 225 / 1470)
-        range = left.addingTimeInterval(-padding)...right.addingTimeInterval(padding)
-
-        let reported = tide?.tideDirection.lowercased()
-        // A cached direction can lag a turn. Use the same instant as the marker.
-        if let upcoming {
-            direction = upcoming.type == "H" ? "Tide rising" : "Tide falling"
-        } else if reported == "rising" || reported == "dropping" || reported == "falling" {
-            direction = reported == "rising" ? "Tide rising" : "Tide falling"
-        } else {
-            direction = "Tide"
-        }
-        // Do not interpolate across an unknown turn or project an expired chart.
-        if upcoming != nil, visible.count >= 2,
-           visible.allSatisfy({ $0.height?.isFinite == true }),
-           zip(visible, visible.dropFirst()).allSatisfy({ $0.type != $1.type }) {
-            points = TideCurve.points(extremes: all, in: range, stepMinutes: 2)
-        } else {
-            points = []
-        }
-    }
-
+extension HorizonTideWindow {
     func x(_ time: Date) -> CGFloat {
         time.timeIntervalSince(range.lowerBound) / range.upperBound.timeIntervalSince(range.lowerBound) * TVMetrics.pictureWidth
     }

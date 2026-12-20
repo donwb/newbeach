@@ -12,6 +12,8 @@ import BeachStatus
 struct CamSurfaceView: View {
     @Bindable var viewModel: BeachViewModel
 
+    var playing = true
+
     var body: some View {
         let mode = viewModel.camMode
         ZStack {
@@ -22,7 +24,8 @@ struct CamSurfaceView: View {
                     url: viewModel.videoStreamURL,
                     rebuildToken: viewModel.videoStreamGeneration,
                     onPlaybackFailure: { viewModel.refreshVideoStream() },
-                    onPictureSample: { viewModel.notePicture(lit: $0) }
+                    onPictureSample: { viewModel.notePicture(lit: $0) },
+                    isPlaying: playing
                 )
             } else if mode == .still, let still = viewModel.camStill.image {
                 Image(decorative: still, scale: 1)
