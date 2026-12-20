@@ -1,4 +1,4 @@
-/* The board has its own marine palette. Detail pages retain their solar ground. */
+/* The board and ramp details share the marine palette. */
 body:has(.horizon) {
   --paper: #071822; --sea: #0d2633; --deep: #0c2430;
   --ink: #faf6eb; --ink2: #b2c7cf; --aqua: #8addd2;
@@ -243,4 +243,70 @@ body:has(#cam-section.expanded) { overflow: hidden; }
   .access-row .hint { font-size: 13px; }
   .access-row .state { font-size: 14px; max-width: 38vw; }
   .horizon .foot { padding-bottom: calc(85px + env(safe-area-inset-bottom)); }
+}
+
+/* Ramp detail */
+#view.ramp-detail { max-width: 1280px; padding: 0 var(--pad) 32px; }
+.ramp-detail .topbar { min-height: 64px; border-width: 1px; }
+.ramp-detail .back-link {
+  font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--gold);
+}
+.ramp-detail .clock { font-size: 16px; font-weight: 600; }
+.detail-hero {
+  margin-inline: calc(-1 * var(--pad)); padding: 32px var(--pad);
+  background: linear-gradient(120deg, var(--sea), var(--paper));
+}
+.detail-hero .hero-kicker, .ramp-detail .kicker {
+  text-transform: uppercase; font-size: 11px; font-weight: 700;
+  letter-spacing: 1.4px; color: var(--gold);
+}
+.detail-hero h1 {
+  font: 400 clamp(40px, 5.5vw, 70px)/1.05 Georgia, serif;
+  letter-spacing: -.045em; margin: 10px 0 14px;
+}
+.status-band { --signal: var(--green); }
+.status-band.is-limited { --signal: var(--gold); }
+.status-band.is-closed { --signal: var(--coral); }
+.status-band[data-muted=true] { --signal: var(--ink2); }
+.status-band[data-stale=true] .band-outlook { color: var(--gold); }
+.band-mark { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--signal); vertical-align: 3px; }
+.band-mark + div, .band-status, .band-since { display: inline; }
+.band-status { color: var(--signal); font-weight: 600; font-size: 21px; margin-inline: 4px; }
+.band-since { color: var(--ink2); font-size: 14px; }
+.band-outlook { margin-top: 10px; font-size: 17px; line-height: 1.4; }
+.band-surf:not([hidden]) { display: flex; gap: 9px; align-items: center; color: var(--ink2); font-size: 15px; margin-top: 9px; }
+.band-surf svg { color: var(--aqua); }
+.ramp-detail .section-head { border-width: 1px; }
+.day-band { padding: 26px 0; }
+.day-band .section-head { border: none; padding: 0; }
+.day-band-track { position: relative; display: flex; gap: 1px; height: 10px; }
+.day-band-seg:first-child { border-radius: 6px 0 0 6px; }
+.day-band-seg:last-of-type, .day-band-seg:nth-last-child(2) { border-radius: 0 6px 6px 0; }
+.day-band-seg.is-open { background: var(--green); }
+.day-band-seg.is-limited { background: var(--gold); }
+.day-band-seg.is-closed { background: var(--coral); }
+.day-band-seg.is-gap { background: var(--rule); }
+.day-band-now { position: absolute; inset-block: -6px; width: 2px; background: var(--ink); }
+.day-band-labels { position: relative; margin-top: 12px; height: 46px; }
+.day-band-label { position: absolute; width: 82px; font-size: 13px; font-weight: 600; }
+.seg-name { font-size: 12px; color: var(--ink2); font-weight: 400; }
+.detail-two { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 40px; padding-bottom: 26px; }
+#detail-tide-chart { color: var(--ink2); }
+#detail-tide-chart svg { display: block; width: 100%; }
+.ramp-detail .tide-extremes { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
+.ramp-detail .tide-extreme { border-width: 1px; }
+.ramp-detail .ex-time { font-size: 15px; font-weight: 600; }
+.ramp-detail .changes-table .col-name { font-weight: 600; }
+.ramp-detail .changes-table .col-time { padding-right: 16px; }
+.other-ramps { display: flex; flex-wrap: wrap; gap: 8px; }
+.other-ramp {
+  display: flex; align-items: center; min-height: 44px; padding: 6px 16px;
+  border-radius: 28px; border: 1px solid var(--rule); font-size: 15px; color: var(--ink2);
+}
+.other-ramp[aria-current=true] { border-color: var(--gold); color: var(--gold); background: #ffda9b12; }
+@media (max-width: 800px) {
+  .detail-two { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .detail-hero { padding-block: 23px; }
+  .ramp-detail .back-link { font-size: 14px; }
+  .ramp-detail .clock { font-size: 13px; }
 }

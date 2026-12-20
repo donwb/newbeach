@@ -1,19 +1,8 @@
-/**
- * Ramp detail screen (/ramp/:id): hero + status field band with a
- * forward-looking line, today's midnight-to-midnight status band from the
- * intervals endpoint, the tide curve against this ramp, the last-48-hours
- * feed, the nearest cam, and the other-ramps switcher.
- *
- * v1 ships without the facts row and the dashed closure-height line — that
- * per-ramp metadata doesn't exist yet; renderTideChartSVG already supports
- * `closureFt` for when it does.
- */
-
+/** Ramp detail uses the board palette, tide window and camera roster. */
 import { escapeHTML, prettyRampName, titleCase, sinceString, clock, categoryFromStatus, easternMidnight } from '../format.js';
 import { statusPhrase, nextExtreme, tideIsRising, reopenEstimate } from '../verdict.js';
-import { isOvernightClosed } from '../horizon.js';
+import { horizonChart, icon, isOvernightClosed } from '../horizon.js';
 import { sortRampsForCity } from '../order.js';
-import { curvePoints, renderTideChartSVG } from '../tide.js';
 import { loadIntervals, loadCameras } from '../api.js';
 import { mountCam, setCamSource, unmountCam, pickCamera, camSource, camSelectable } from '../cam.js';
 
@@ -23,6 +12,7 @@ export function createDetailView(store) {
   let root = null;
   let rampId = null;
   let intervalsData = null;
+  let historyFailed = false;
   const unsubs = [];
 
   const $ = (sel) => root.querySelector(sel);
@@ -33,8 +23,10 @@ export function createDetailView(store) {
 
   function mount(container, params) {
     root = container;
+    root.classList.add('horizon', 'ramp-detail');
     rampId = params.id;
     intervalsData = null;
+    historyFailed = false;
 
     root.innerHTML = `
       <header class="topbar">
@@ -55,12 +47,12 @@ export function createDetailView(store) {
           </div>
           <div class="band-outlook" id="band-outlook"></div>
         </div>
-        <div class="band-surf" id="band-surf" hidden></div>
+        <div class="band-surf" hidden>${icon('swell', 22)}<span id="band-surf"></span></div>
       </section>
 
       <section class="day-band">
         <div class="section-head">
-          <span class="kicker">Today, midnight to midnight</span>
+          <span class="kicker">Today</span>
           <span class="section-note tabular" id="day-band-now-label"></span>
         </div>
         <div class="day-band-track" id="day-band-track"></div>
@@ -70,15 +62,14 @@ export function createDetailView(store) {
       <div class="detail-two">
         <section>
           <div class="section-head">
-            <span class="kicker">Tide against this ramp</span>
-            <span class="section-note" id="detail-tide-note"></span>
+            <span class="kicker">Tide at this ramp</span>
           </div>
-          <div class="tide-chart-wrap" id="detail-tide-chart"></div>
+          <div id="detail-tide-chart"></div>
           <div class="tide-extremes" id="detail-tide-extremes"></div>
         </section>
         <section>
           <div class="section-head">
-            <span class="kicker">This ramp · last 48 hours</span>
+            <span class="kicker">Last 48 hours</span>
           </div>
           <table class="changes-table"><tbody id="ramp-feed"></tbody></table>
         </section>
@@ -114,8 +105,15 @@ export function createDetailView(store) {
 
     const sub = (keys, fn) => unsubs.push(store.subscribe(keys, fn));
     sub(['now'], updateClock);
-    sub(['ramps', 'tide', 'outlook', 'now', 'stale'], updateAll);
+    sub(['ramps', 'tide', 'chart', 'outlook', 'now', 'stale'], updateAll);
     sub(['config', 'cameras', 'selectedCameraId'], updateCam);
+
+    const resize = () => {
+      updateDayBand(store.state);
+      updateTide(store.state);
+    };
+    window.addEventListener('resize', resize);
+    unsubs.push(() => window.removeEventListener('resize', resize));
 
     updateClock(store.state);
     updateAll(store.state);
@@ -126,20 +124,22 @@ export function createDetailView(store) {
   function unmount() {
     while (unsubs.length) unsubs.pop()();
     unmountCam();
+    root.classList.remove('horizon', 'ramp-detail');
     root = null;
     intervalsData = null;
   }
 
   async function fetchIntervals() {
+    const requested = rampId;
     try {
-      const data = await loadIntervals(rampId, 48);
+      const data = await loadIntervals(requested, 48);
+      if (!root || requested !== rampId) return;
       intervalsData = data;
-      if (root) {
-        updateAll(store.state);
-      }
     } catch {
-      /* the band and feed just stay empty; the rest of the page works */
+      if (!root || requested !== rampId) return;
+      historyFailed = true;
     }
+    updateAll(store.state);
   }
 
   function updateClock(s) {
@@ -170,17 +170,19 @@ export function createDetailView(store) {
 
     // Status field band.
     const band = $('#status-band');
+    band.dataset.muted = s.stale || overnight;
+    band.dataset.stale = s.stale;
     band.className = `status-band is-${cat}`;
     $('#band-status').textContent = overnight ? 'Closed overnight' : capFirst(statusPhrase(ramp.access_status));
-    $('#band-since').textContent = !overnight && ramp.status_since
-      ? `${s.stale ? 'as of' : 'since'} ${sinceString(new Date(ramp.status_since), s.now)}`
+    $('#band-since').textContent = !s.stale && !overnight && ramp.status_since
+      ? `since ${sinceString(new Date(ramp.status_since), s.now)}`
       : '';
     $('#band-outlook').textContent = s.stale ? 'Last known status · Ramp updates delayed' : serverOutlookLine(ramp, s) || outlookLine(ramp, s);
 
     // Beach-wide surf line, rendered verbatim; absent = hidden.
     const surfLine = s.outlook?.surf_report?.line || '';
     const surfEl = $('#band-surf');
-    surfEl.hidden = !surfLine;
+    surfEl.parentElement.hidden = !surfLine;
     surfEl.textContent = surfLine;
 
     updateDayBand(s);
@@ -237,14 +239,15 @@ export function createDetailView(store) {
     }
 
     const dayStart = easternMidnight(s.now).getTime();
-    const dayEnd = dayStart + 86_400_000;
+    // Tomorrow's local midnight accounts for 23- and 25-hour days.
+    const dayEnd = easternMidnight(new Date(dayStart + 36 * 3_600_000)).getTime();
     const span = dayEnd - dayStart;
 
     // Clip intervals to today; open a leading gap if history starts late.
     const clipped = [];
     for (const iv of intervalsData.intervals) {
       const start = Math.max(new Date(iv.start).getTime(), dayStart);
-      const end = Math.min(new Date(iv.end).getTime(), dayEnd);
+      const end = Math.min(new Date(iv.end).getTime(), s.now.getTime());
       if (end > start) clipped.push({ ...iv, startMs: start, endMs: end });
     }
     if (!clipped.length) {
@@ -262,18 +265,19 @@ export function createDetailView(store) {
     }
 
     track.innerHTML = clipped.map((iv) => `
-      <div class="day-band-seg is-${iv.category}" style="flex: ${(iv.endMs - iv.startMs) / span}"></div>
+      <div class="day-band-seg is-${escapeHTML(iv.category)}" style="flex: ${(iv.endMs - iv.startMs) / span}"></div>
     `).join('') + `<div class="day-band-now" style="left: ${(((s.now.getTime() - dayStart) / span) * 100).toFixed(2)}%"></div>`;
 
     // Skip labels that would collide with the previous one — short segments
     // (a turtle sweep before the morning opening) otherwise overprint.
-    const MIN_LABEL_GAP_PCT = 10;
+    const labelWidth = 82;
+    const gap = 100 * labelWidth / Math.max(labelWidth, track.clientWidth);
     let lastLabelPct = -Infinity;
     labels.innerHTML = clipped
       .filter((iv) => iv.category !== 'gap')
       .map((iv) => {
-        const pct = ((iv.startMs - dayStart) / span) * 100;
-        if (pct - lastLabelPct < MIN_LABEL_GAP_PCT) return '';
+        const pct = Math.min(100 - gap, ((iv.startMs - dayStart) / span) * 100);
+        if (pct - lastLabelPct < gap) return '';
         lastLabelPct = pct;
         return `
         <div class="day-band-label" style="left: ${pct.toFixed(2)}%">
@@ -285,19 +289,9 @@ export function createDetailView(store) {
   }
 
   function updateTide(s) {
-    if (!s.tide?.predictions?.length) return;
-    const dayStart = easternMidnight(s.now).getTime();
-    const dayEnd = dayStart + 86_400_000;
-    const points = curvePoints(s.tide.predictions, dayStart, dayEnd, 10);
-    $('#detail-tide-chart').innerHTML = renderTideChartSVG({
-      points,
-      nowMs: s.now.getTime(),
-      nowStroke: 'ink',
-      closureFt: null, // per-ramp closure heights land later
-    });
-    const dir = tideIsRising(s.tide) ? 'Rising' : 'Dropping';
-    $('#detail-tide-note').textContent = dir;
-    $('#detail-tide-extremes').innerHTML = s.tide.predictions.slice(0, 4).map((p) => `
+    const chart = $('#detail-tide-chart');
+    chart.innerHTML = horizonChart(s.tide, s.chart, +s.now, chart.clientWidth || 340);
+    $('#detail-tide-extremes').innerHTML = (s.tide?.predictions || []).slice(0, 4).map((p) => `
       <div class="tide-extreme">
         <div class="ex-label">${p.type === 'H' ? 'High' : 'Low'}</div>
         <div class="ex-time">${clock(new Date(p.time))}</div>
@@ -309,7 +303,9 @@ export function createDetailView(store) {
   function updateFeed(s) {
     const feed = $('#ramp-feed');
     if (!intervalsData?.intervals?.length) {
-      feed.innerHTML = '<tr><td class="col-time">—</td><td>No changes in the last 48 hours.</td></tr>';
+      const message = historyFailed ? 'History unavailable.' :
+        intervalsData ? 'No changes in the last 48 hours.' : 'Loading history…';
+      feed.innerHTML = `<tr><td colspan="2">${message}</td></tr>`;
       return;
     }
     const rows = [...intervalsData.intervals].reverse().slice(0, 10);
