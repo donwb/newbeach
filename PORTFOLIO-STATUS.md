@@ -21,7 +21,7 @@ dispatches:
 ---
 
 ## Top open items
-1. **Check iOS 55 and tvOS 52 before release.** Lock the Duo during a video upload and check progress, resumption and verification. Verify stale warnings, Salty and LIVE/STILL camera behavior on hardware, including after 10pm ET. On Apple TV, check Wide and Zoom on all five cameras and confirm the chosen framing survives a relaunch. See `STATUS-LOG.md` and `docs/CAM-RELAY.md`.
+1. **Check iOS 55 and tvOS 52 before release.** Lock the Duo during a video upload and check progress, resumption and verification. Verify stale warnings, Salty and LIVE/STILL camera behavior on hardware, including after 10pm ET. Horizon is queued for the next tvOS build. Check Wide on all five cameras, the overnight tide, and the camera strip on Select. See `STATUS-LOG.md` and `docs/CAM-RELAY.md`.
 2. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
 3. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
 4. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.
