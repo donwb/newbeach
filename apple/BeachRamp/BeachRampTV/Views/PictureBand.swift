@@ -1,10 +1,8 @@
 import SwiftUI
 import BeachStatus
 
-/// The camera and fallback still share a bottom-aligned crop. Framing
-/// changes only the container geometry, never the player or stream URL.
+/// The camera and fallback still share the same bottom-aligned crop.
 struct PictureBand: View {
-    var framing: TVMetrics.Framing = .wide
     let streamURL: URL?
     let rebuildToken: Int
     @Binding var isPlaying: Bool
@@ -38,8 +36,8 @@ struct PictureBand: View {
                 }
             }
             .animation(.easeInOut(duration: 0.6), value: stillImage.map { ObjectIdentifier($0) })
-            .frame(width: framing.sourceWidth, height: framing.sourceHeight)
-            .frame(width: 1920, height: framing.height, alignment: .bottom)
+            .frame(width: TVMetrics.pictureWidth, height: TVMetrics.sourceHeight)
+            .frame(width: TVMetrics.pictureWidth, height: TVMetrics.pictureHeight, alignment: .bottom)
             .background(Color(boardHex: 0x05080C))
             .clipped()
             .accessibilityIdentifier("pictureBand")

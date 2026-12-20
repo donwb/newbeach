@@ -411,11 +411,7 @@ struct RampGridTile: View {
     }
 
     private var statusWord: String {
-        switch category {
-        case .open: "Open"
-        case .limited: "Limited"
-        case .closed: "Closed"
-        }
+        category.label(for: ramp.accessStatus)
     }
 
     var body: some View {

@@ -24,11 +24,7 @@ struct RampRowView: View {
     }
 
     private var statusWord: String {
-        switch category {
-        case .open: "Open"
-        case .limited: "Limited"
-        case .closed: "Closed"
-        }
+        category.label(for: ramp.accessStatus)
     }
 
     private var sinceLine: String {
@@ -65,6 +61,7 @@ struct RampRowView: View {
                     .frame(width: 10, height: 20)
                 Text(statusWord)
                     .font(.archivo(15, weight: .extraBold))
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .padding(.leading, 12)
         }

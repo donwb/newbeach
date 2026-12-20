@@ -70,7 +70,7 @@ struct WatchRampCardView: View {
     }
 
     private var accessibilityText: String {
-        let rows = entry.picks.map { "\($0.shortDisplayName) \($0.category.watchWord)" }
+        let rows = entry.picks.map { "\($0.shortDisplayName) \($0.statusLabel.lowercased())" }
         return "\(entry.city): \(entry.openCount) of \(entry.cityRamps.count) open. "
             + rows.joined(separator: ", ")
     }
@@ -161,14 +161,6 @@ extension StatusCategory {
         case .open: "checkmark.circle.fill"
         case .limited: "exclamationmark.circle.fill"
         case .closed: "xmark.circle"
-        }
-    }
-
-    var watchWord: String {
-        switch self {
-        case .open: "open"
-        case .limited: "limited"
-        case .closed: "closed"
         }
     }
 }

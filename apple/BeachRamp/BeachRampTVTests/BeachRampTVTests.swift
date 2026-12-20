@@ -6,17 +6,17 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 import BeachStatus
 @testable import BeachRampTV
 
-/// The ground is the shared full-brightness SkyPalette; TVSky's ink veils
-/// are what keep type legible on it. These tests pin that contract: for
-/// every sky the sun can produce — sampled at 2° steps on both tracks, not
-/// just at the anchors — the veiled ground under the ledger and header must
-/// hold #F3F2F2 type (and sand accents in the header) at large-text
-/// contrast. If a SkyPalette phase brightens or a veil opacity is turned
-/// down past legibility, this fails before the sim does.
+@Test func permitOnlyTVLabel() {
+    #expect(tvStatusWord("OPEN - PERMIT HOLDER ONLY") == "Permit only")
+    #expect(tvStatusWord("OPEN - ENTRANCE ONLY") == "Entrance only")
+}
+
+/// Check both the secondary sky surfaces and the Horizon header.
 struct TVSkyVeilTests {
 
     /// sRGB relative luminance of an (r, g, b) triple in 0…1 units.
@@ -48,10 +48,6 @@ struct TVSkyVeilTests {
         return 0.2126 * lin(c) + 0.7152 * lin(c) + 0.0722 * lin(c)
     }()
 
-    private var sandLuminance: Double {
-        luminance(0xF0.asUnit, 0xDD.asUnit, 0xB4.asUnit)
-    }
-
     /// The ledger's densest type (24px table rows) sits toward the screen
     /// bottom, where the veil is heaviest and the sky palest — the worst
     /// pairing is the sky's bottom stop under the bottom veil opacity, but
@@ -73,20 +69,15 @@ struct TVSkyVeilTests {
         }
     }
 
-    /// The header's worst corner is top-right, roughly the sky's mid stop
-    /// under the flat header veil; both white type and the sand outlook
-    /// button must hold there.
-    @Test func headerTypeAndSandHoldOnEverySky() {
-        for rising in [true, false] {
-            var altitude = -25.0
-            while altitude <= 55.0 {
-                let sky = SkyPalette.forSun(altitude: altitude, isRising: rising)
-                let ground = veiled(sky.midStop, opacity: TVSky.headerVeilOpacity)
-                #expect(contrast(typeLuminance, ground) >= 3.0,
-                        "header type under-contrast at altitude \(altitude), rising \(rising)")
-                #expect(contrast(sandLuminance, ground) >= 2.4,
-                        "header sand accent under-contrast at altitude \(altitude), rising \(rising)")
-                altitude += 2
+    @Test func horizonHeaderContrastThroughTwilight() {
+        func brightness(_ color: Color) -> Double {
+            let c = color.resolve(in: EnvironmentValues())
+            return luminance(Double(c.red), Double(c.green), Double(c.blue))
+        }
+        for altitude in stride(from: -8.0, through: 12, by: 1) {
+            let palette = HorizonPalette(altitude: altitude)
+            for color in [palette.ink, palette.dim, palette.gold, palette.aqua] {
+                #expect(contrast(brightness(color), brightness(palette.headerEnd)) >= 4.5)
             }
         }
     }
@@ -97,20 +88,72 @@ private extension Int {
 }
 
 struct TVBoardTests {
-    @Test func framingRetainsCameraAspectRatio() {
-        let wide = TVMetrics.Framing.wide
-        let zoom = wide.next
-        #expect(wide.sourceWidth == 1920)
-        #expect(wide.sourceHeight - wide.height == 65)
-        #expect(zoom.height == 540)
-        #expect(zoom.sourceWidth == 2560)
-        #expect(zoom.sourceHeight == zoom.height)
-        #expect(zoom.next == wide)
+    @Test func horizonKeepsWidePanorama() {
+        #expect(TVMetrics.pictureWidth == 1920)
+        #expect(TVMetrics.sourceHeight - TVMetrics.pictureHeight == 65)
+        #expect(TVMetrics.pictureHeight + TVMetrics.header + 620 == 1080)
+    }
+
+    @Test func windBearingUsesForecastDirection() {
+        var model = TVSurfBoxModel(line: "Flat.", period: nil, risk: nil, buoyAge: nil)
+        #expect(model.bearing == nil)
+        model.windDirection = "NNW"
+        #expect(model.bearing == 337.5)
+        model.windDirection = "Variable"
+        #expect(model.bearing == nil)
+    }
+
+    @Test func eveningCurveIncludesNextHighAcrossMidnight() {
+        let midnight = TVTideWave.calendar.startOfDay(for: Date())
+        func turn(_ minute: Int, _ type: String) -> TidePrediction {
+            TidePrediction(time: midnight.addingTimeInterval(Double(minute * 60)),
+                           type: type, height: type == "H" ? 4 : 0.5)
+        }
+        let now = midnight.addingTimeInterval(1335 * 60)
+        let today = [turn(109, "H"), turn(497, "L"), turn(849, "H"), turn(1237, "L")]
+        let high = turn(1609, "H")
+        let chart = TideChartData(currentTime: now, highLow: today, hourly: [], tomorrowHighLow: [high])
+        let earlier = TideInfo(tideDirection: "Dropping", tidePercentage: 90)
+        let window = HorizonTideWindow(chart: chart, tide: earlier, now: now)
+        #expect(window.turns.count == 4)
+        #expect(window.next?.time == high.time)
+        #expect(window.turns.last?.time == high.time)
+        #expect(window.x(high.time) > window.x(now))
+        #expect(window.x(high.time) < 1800)
+        #expect(window.direction == "Tide rising")
+        #expect(!window.points.isEmpty)
+        let late = HorizonTideWindow(chart: chart, tide: nil, now: high.time.addingTimeInterval(60))
+        #expect(late.points.isEmpty)
+        #expect(late.next == nil)
+    }
+
+    @Test func tideCaptionClearsNextTurnNearMidpoint() {
+        let start = Date()
+        let turns = (0..<4).map { i in
+            TidePrediction(time: start.addingTimeInterval(Double(i) * 21600),
+                           type: i.isMultiple(of: 2) ? "L" : "H", height: i.isMultiple(of: 2) ? 0 : 4)
+        }
+        let now = turns[2].time.addingTimeInterval(10740)
+        let chart = TideChartData(currentTime: now, highLow: turns, hourly: [])
+        let window = HorizonTideWindow(chart: chart, tide: nil, now: now)
+        let caption = window.caption(at: now)
+        #expect(caption.y < 79)
+        #expect(window.x(turns[3].time) - caption.x >= 268)
+        #expect(abs(window.x(now) - caption.x) < 50)
+    }
+
+    @Test func missingChartCanUseTidePredictionsWithoutInventingHeights() {
+        let now = Date()
+        let high = TidePrediction(time: now.addingTimeInterval(600), type: "H")
+        let info = TideInfo(tideDirection: "Rising", tidePercentage: 60, predictions: [high])
+        let window = HorizonTideWindow(chart: nil, tide: info, now: now)
+        #expect(window.next?.time == high.time)
+        #expect(window.points.isEmpty)
     }
 
     @Test func surfTypographyPreservesServerCopy() {
         for line in ["Flat.", "Flat. Bring the log. Leave the ego.", "No surf read right now"] {
-            let model = TVSurfBoxModel(line: line, period: nil, risk: nil, detail: "")
+            let model = TVSurfBoxModel(line: line, period: nil, risk: nil, buoyAge: nil)
             #expect([model.headline, model.aside].compactMap { $0 }.joined(separator: " ") == line)
         }
     }

@@ -143,8 +143,10 @@ struct SmallWidgetView: View {
             .lineLimit(2)
         HStack(spacing: 6) {
             Rectangle().fill(field.mark).frame(width: 8, height: 16)
-            Text(statusWord(ramp))
+            Text(ramp.statusLabel)
                 .font(.archivo(20, weight: .extraBold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(t.ink)
         }
     }
@@ -156,7 +158,7 @@ struct SmallWidgetView: View {
     private var exceptionLine: String {
         switch exceptions.count {
         case 0: return "All open"
-        case 1: return "\(exceptions[0].shortDisplayName) \(statusWord(exceptions[0]).lowercased())"
+        case 1: return "\(exceptions[0].shortDisplayName) \(exceptions[0].statusLabel.lowercased())"
         default: return "\(exceptions.count) not open"
         }
     }
@@ -394,8 +396,11 @@ struct LargeWidgetView: View {
             Rectangle()
                 .fill(ramp.category == .open ? field.mark : field.fill)
                 .frame(width: markSize.width, height: markSize.height)
-            Text(statusWord(ramp))
+            Text(ramp.statusLabel)
                 .font(.archivo(nameSize == 11 ? 10 : 12, weight: .extraBold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .layoutPriority(1)
                 .foregroundStyle(t.ink)
         }
         .accessibilityElement(children: .combine)
@@ -478,7 +483,7 @@ struct AccessoryRectangularView: View {
 
     private var headline: String {
         if let first = exceptions.first, exceptions.count == 1 {
-            return "\(first.shortDisplayName) \(statusWord(first).lowercased())"
+            return "\(first.shortDisplayName) \(first.statusLabel.lowercased())"
         }
         return "\(entry.openCount) of \(entry.ramps.count) open"
     }
@@ -514,21 +519,13 @@ struct AccessoryInlineView: View {
         let exceptions = entry.ramps.filter { $0.category != .open }
         var text = "\(entry.openCount) of \(entry.ramps.count) ramps open"
         if exceptions.count == 1 {
-            text += " · \(exceptions[0].shortDisplayName) \(statusWord(exceptions[0]).lowercased())"
+            text += " · \(exceptions[0].shortDisplayName) \(exceptions[0].statusLabel.lowercased())"
         }
         return text
     }
 }
 
 // MARK: - Shared helpers
-
-func statusWord(_ ramp: Ramp) -> String {
-    switch ramp.category {
-    case .open: "Open"
-    case .limited: "Limited"
-    case .closed: "Closed"
-    }
-}
 
 func verdictColor(_ category: StatusCategory) -> Color {
     switch category {

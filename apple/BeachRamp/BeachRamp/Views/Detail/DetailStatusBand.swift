@@ -23,11 +23,7 @@ struct DetailStatusBand: View {
     }
 
     private var statusWord: String {
-        switch ramp.category {
-        case .open: "Open"
-        case .limited: "Limited"
-        case .closed: "Closed"
-        }
+        ramp.statusLabel
     }
 
     var body: some View {
@@ -186,8 +182,7 @@ struct TodayStatusBandView: View {
             guard end > start else { continue }
             result.append(Segment(
                 category: interval.statusCategory,
-                label: interval.statusCategory == .open ? "Open"
-                    : interval.statusCategory == .limited ? "Limited" : "Closed",
+                label: interval.statusCategory.label(for: interval.status),
                 start: start,
                 fraction: CGFloat(end.timeIntervalSince(start) / dayLength),
                 startFraction: CGFloat(start.timeIntervalSince(dayStart) / dayLength)

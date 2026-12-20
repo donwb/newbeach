@@ -10,7 +10,7 @@ struct FieldEditor: View {
     @State private var clip: URL?
     @State private var player: AVPlayer?
     @State private var showingCamera = false
-    @State private var speech = SpeechRecognizer()
+    @State private var speech = SpeechRecognizer(initialSilence: 8)
     @State private var narration = MovieNarration()
     @State private var error: String?
     @State private var confirmDeletion = false
@@ -25,10 +25,15 @@ struct FieldEditor: View {
 
     private var isVideo: Bool { draft.source == .video }
     private var listening: Bool { speech.isListening }
+    private func appending(_ words: String) -> String {
+        let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [draft.note, text].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+    private var visibleNote: String { listening ? appending(speech.transcript) : draft.note }
     private var valid: Bool {
-        let text = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !saving && !listening && !narration.running &&
-            (isVideo ? (editing || clip != nil) : !text.isEmpty) && draft.note.utf8.count <= 8192
+        let text = visibleNote
+        return !saving && !narration.running && text.utf8.count <= 8192 &&
+            (isVideo ? (editing || clip != nil) : !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     var body: some View {
@@ -47,23 +52,26 @@ struct FieldEditor: View {
                 if isVideo { movieSection }
                 Section("What you saw") {
                     if !editing && !isVideo {
-                        Button { speech.toggle() } label: {
+                        Button { toggleDictation() } label: {
                             Label(listening ? "Finish speaking" : "Dictate observation",
                                   systemImage: listening ? "stop.circle.fill" : "mic.fill")
-                        }
+                        }.accessibilityIdentifier("field.dictate")
                         if speech.state == .denied || speech.state == .unavailable {
                             Text("Can’t use the microphone right now. Type your report below.")
                                 .font(.footnote)
                         }
                     }
-                    if listening { Text(speech.transcript.isEmpty ? "Listening…" : speech.transcript) }
-                    TextField("Describe the waves…", text: $draft.note, axis: .vertical)
+                    if listening {
+                        Text(valid ? "Listening… Save stops dictation." : "Listening…")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    TextField("Describe the waves…", text: listening ? .constant(visibleNote) : $draft.note, axis: .vertical)
                         .lineLimit(3...9).accessibilityIdentifier("field.note")
                         .disabled(listening || narration.running)
                         .onChange(of: draft.note) { _, text in
                             if !draft.confirmed { draft.labels = FieldLabels(suggesting: text) }
                         }
-                    if draft.note.utf8.count > 8192 { Text("Shorten this note to save it.").foregroundStyle(.red) }
+                    if visibleNote.utf8.count > 8192 { Text("Shorten this note to save it.").foregroundStyle(.red) }
                     if editing && draft.original != draft.note && !draft.original.isEmpty {
                         DisclosureGroup("Original description") { Text(draft.original) }
                     }
@@ -85,7 +93,8 @@ struct FieldEditor: View {
             }
             .navigationTitle(editing ? "Field report" : (isVideo ? "Video report" : "Voice note"))
             .navigationBarTitleDisplayMode(.inline)
-            .interactiveDismissDisabled(saving || !editing && (!draft.note.isEmpty || clip != nil))
+            .fieldReportToolbar()
+            .interactiveDismissDisabled(saving || !editing && (!visibleNote.isEmpty || clip != nil))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
@@ -107,13 +116,16 @@ struct FieldEditor: View {
             .fullScreenCover(isPresented: $showingCamera) { FieldMovie(finish: recorded).ignoresSafeArea() }
             .onAppear {
                 speech.onFinal = { text in
-                    draft.note = [draft.note, text].filter { !$0.isEmpty }.joined(separator: " ")
+                    draft.note = appending(text)
                     capturedWords = draft.note
+                    // Save may be the action that ends dictation, before onChange runs.
+                    if !draft.confirmed { draft.labels = FieldLabels(suggesting: draft.note) }
                 }
                 if editing && isVideo { player = AVPlayer(url: book.journal.movie(draft.id)) }
             }
             .onDisappear {
                 speech.stop(deliver: false)
+                speech.onFinal = nil
                 narration.stop()
                 player?.pause()
                 if !showingCamera, let clip { try? FileManager.default.removeItem(at: clip) }
@@ -200,8 +212,21 @@ struct FieldEditor: View {
         return date?.formatted(date: .omitted, time: .shortened) ?? text
     }
 
+    private func toggleDictation() {
+        #if DEBUG
+        if FieldBook.demo, !listening, let words = ProcessInfo.processInfo.environment["FIELD_DEMO_DICTATION"] {
+            speech.simulateDictation(words)
+            return
+        }
+        #endif
+        speech.toggle()
+    }
+
     private func save() {
+        guard valid else { return }
         saving = true
+        // Flush the displayed partial transcript once, and cancel pending permission callbacks.
+        speech.stop(deliver: true)
         player?.pause()
         Task {
             do {

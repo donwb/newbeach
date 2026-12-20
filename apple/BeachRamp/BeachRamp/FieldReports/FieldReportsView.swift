@@ -1,6 +1,23 @@
 import SwiftUI
 import BeachStatus
 
+extension View {
+    // The closed Duo can hide the entire navigation bar as the form scrolls.
+    // Keep Save and Cancel reachable while reviewing a call at the bottom.
+    @ViewBuilder
+    func fieldReportToolbar() -> some View {
+        #if canImport(SwiftUICore, _version: 8.0.85)
+        if #available(iOS 27.0, *) {
+            self.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 struct FieldReportsView: View {
     @Bindable var book: FieldBook
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +37,7 @@ struct FieldReportsView: View {
             }
             .navigationTitle("Field reports")
             .navigationBarTitleDisplayMode(.inline)
+            .fieldReportToolbar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
@@ -90,7 +108,7 @@ struct FieldReportsView: View {
                 }
                 ForEach(book.reports) { report in
                     Button { selection = report } label: {
-                        FieldRow(report: report)
+                        FieldRow(report: report, upload: book.upload.reportID == report.id ? book.upload.state : nil)
                     }
                     .buttonStyle(.plain)
                 }
@@ -103,6 +121,7 @@ struct FieldReportsView: View {
 
 private struct FieldRow: View {
     let report: FieldReport
+    let upload: FieldUploadState?
     private var status: String {
         if !report.synced { return "Saved here · Pending sync" }
         if report.source != .video { return "Synced" }
@@ -126,8 +145,23 @@ private struct FieldRow: View {
                     .foregroundStyle(.secondary)
                 Text(line).font(.callout.weight(.medium)).multilineTextAlignment(.leading)
             }
-            Label(status, systemImage: report.pending ? "clock" : "checkmark.circle")
-                .font(.footnote).foregroundStyle(.secondary)
+            if let upload, !report.archived {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(upload.title).fontWeight(.semibold)
+                        Spacer()
+                        if upload.total > 0 {
+                            Text("\(upload.percent)%").monospacedDigit()
+                        }
+                    }
+                    ProgressView(value: Double(upload.percent), total: 100)
+                    Text(upload.detail).foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+            } else {
+                Label(status, systemImage: report.pending ? "clock" : "checkmark.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background(.background, in: .rect(cornerRadius: 18))

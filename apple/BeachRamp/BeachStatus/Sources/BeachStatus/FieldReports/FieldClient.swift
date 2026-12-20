@@ -4,13 +4,17 @@ import CryptoKit
 /// Separate credentials and destinations. Only the Studio ever sees video.
 public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate {
     public enum Failure: Error { case unauthorized, offline, invalid, studio, conflict }
+    public typealias ProgressHandler = @Sendable (UUID, FieldUploadState) async -> Void
+    private let progress: ProgressHandler?
     private let base: URL
     private let token: String
     private let archiveURL: URL?
     private let archiveKey: String
     private let session: URLSession
 
-    public init(base: URL, token: String, archiveURL: URL? = nil, archiveKey: String = "") {
+    public init(base: URL, token: String, archiveURL: URL? = nil, archiveKey: String = "",
+                progress: ProgressHandler? = nil) {
+        self.progress = progress
         self.base = base
         self.token = token
         self.archiveURL = archiveURL
@@ -88,6 +92,10 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
     }
 
     public func archive(_ id: UUID, movie: URL) async throws {
+        guard archiveURL != nil, !archiveKey.isEmpty else { throw Failure.studio }
+        var received = 0
+        var total = 0
+        await progress?(id, FieldUploadState(.preparing))
         do {
             let fh = try FileHandle(forReadingFrom: movie)
             defer { try? fh.close() }
@@ -97,10 +105,13 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
                 try Task.checkCancellation()
                 hash.update(data: data)
             }
-            let total = try Int(fh.offset())
+            total = try Int(fh.offset())
             let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
             var status = try JSONDecoder().decode(Progress.self, from: await run(studio(id, "GET")))
             guard status.offset >= 0 && status.offset <= total else { throw Failure.invalid }
+            received = status.offset
+            await progress?(id, FieldUploadState(received == total ? .verifying : .uploading,
+                                                 received: received, total: total))
             try fh.seek(toOffset: UInt64(status.offset))
             // A receiver restart between fsync and rename leaves a full
             // partial file. Send an empty final PUT to verify and promote it.
@@ -108,6 +119,9 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
                 try Task.checkCancellation()
                 let part = try fh.read(upToCount: chunk) ?? Data()
                 guard !part.isEmpty || status.offset == total else { throw Failure.invalid }
+                if status.offset + part.count == total && status.offset < total {
+                    await progress?(id, FieldUploadState(.verifying, received: received, total: total))
+                }
                 var req = try studio(id, "PUT")
                 req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
                 req.setValue(String(status.offset), forHTTPHeaderField: "Upload-Offset")
@@ -118,9 +132,17 @@ public final class FieldClient: NSObject, FieldTransport, URLSessionTaskDelegate
                 guard next.offset == status.offset + part.count,
                       !part.isEmpty || next.checksum != nil else { throw Failure.invalid }
                 status = next
+                received = next.offset
+                if received < total {
+                    await progress?(id, FieldUploadState(.uploading, received: received, total: total))
+                }
             }
             guard status.checksum == digest else { throw Failure.invalid }
-        } catch is CancellationError { throw CancellationError() }
-        catch { throw Failure.studio }
+            await progress?(id, FieldUploadState(.archived, received: total, total: total))
+        } catch {
+            await progress?(id, FieldUploadState(.paused, received: received, total: total))
+            if error is CancellationError { throw CancellationError() }
+            throw Failure.studio
+        }
     }
 }
