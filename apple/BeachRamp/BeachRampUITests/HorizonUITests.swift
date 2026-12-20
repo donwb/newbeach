@@ -2,6 +2,44 @@ import XCTest
 
 @MainActor
 final class HorizonUITests: XCTestCase {
+    func testRampDetailNavigation() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        app.launch()
+        if tablet { XCUIDevice.shared.orientation = .landscapeLeft }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if !tablet {
+            let ramps = app.buttons["Ramps"]
+            XCTAssertTrue(ramps.waitForExistence(timeout: 12))
+            ramps.tap()
+        }
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'horizon.ramp.'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        first.tap()
+        let name = app.staticTexts["detail.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        let pin = app.buttons["detail.pin"]
+        XCTAssertTrue(pin.isHittable)
+        let initial = pin.label
+        pin.tap()
+        XCTAssertNotEqual(pin.label, initial)
+        pin.tap()
+        XCTAssertEqual(pin.label, initial)
+        let original = name.label
+        let another = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'detail.ramp.' AND selected == false")).firstMatch
+        XCTAssertTrue(another.waitForExistence(timeout: 4))
+        another.tap()
+        XCTAssertNotEqual(original, name.label)
+        XCTAssertTrue(app.staticTexts["Loading activity…"].waitForNonExistence(timeout: 15))
+        let capture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        capture.name = "Horizon ramp detail"
+        capture.lifetime = .keepAlways
+        add(capture)
+        app.buttons[tablet ? "detail.done" : "detail.back"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+    }
+
     func testBoardNavigation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

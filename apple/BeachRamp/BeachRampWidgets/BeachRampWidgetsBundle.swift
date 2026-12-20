@@ -43,8 +43,8 @@ struct PushWidgets: WidgetBundle {
     }
 }
 
-/// The Home Screen family: small / medium / large on the sun-following
-/// ground, configured per instance (city, all/favorites/one ramp).
+/// The Home Screen family: small / medium / large on Horizon,
+/// configured per instance (city, all/favorites/one ramp).
 struct BoardWidget: Widget {
     static var configuration: some WidgetConfiguration {
         AppIntentConfiguration(
@@ -76,14 +76,11 @@ struct BoardWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        switch family {
-        case .systemMedium:
-            MediumWidgetView(entry: entry)
-        case .systemLarge:
-            LargeWidgetView(entry: entry)
-        default:
-            SmallWidgetView(entry: entry)
-        }
+        let ink = HorizonInk(day: entry.ground.isDay)
+        HorizonWidget(entry: entry, family: family)
+            .containerBackground(for: .widget) {
+                LinearGradient(colors: [ink.sea, ink.paper], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
     }
 }
 

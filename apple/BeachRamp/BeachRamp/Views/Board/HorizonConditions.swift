@@ -1,27 +1,6 @@
 import SwiftUI
 import BeachStatus
 
-struct HorizonInk {
-    let day: Bool
-    var paper: Color { day ? Color(red: 0.063, green: 0.18, blue: 0.224) : Color(red: 0.027, green: 0.094, blue: 0.133) }
-    var sea: Color { day ? Color(red: 0.09, green: 0.28, blue: 0.34) : Color(red: 0.055, green: 0.15, blue: 0.2) }
-    static let cream = Color(red: 0.98, green: 0.965, blue: 0.92)
-    static let gold = Color(red: 1, green: 0.855, blue: 0.61)
-    static let aqua = Color(red: 0.58, green: 0.9, blue: 0.86)
-    static let dim = Color(red: 0.75, green: 0.84, blue: 0.87)
-    static let rule = dim.opacity(0.22)
-    static let coral = Color(red: 1, green: 0.65, blue: 0.56)
-    static let open = Color(red: 0.53, green: 0.9, blue: 0.72)
-
-    static func status(_ category: StatusCategory) -> Color {
-        switch category {
-        case .open: open
-        case .limited: gold
-        case .closed: coral
-        }
-    }
-}
-
 extension BeachViewModel {
     var horizonSurf: HorizonSurf {
         let report = outlook?.surfReport
@@ -148,7 +127,8 @@ struct HorizonConditions: View {
 }
 
 /// Draw only the real turns as labels. Interpolated points are for the curve.
-private struct HorizonCurve: View {
+struct HorizonCurve: View {
+    var threshold: Double? = nil
     let model: BeachViewModel
     @Environment(\.ground) private var ground
 
@@ -160,7 +140,7 @@ private struct HorizonCurve: View {
             if let low = window.points.map(\.height).min(),
                let high = window.points.map(\.height).max(), high > low {
                 Canvas { context, size in
-                    draw(&context, size, window, now: ground.date, low: low, high: high)
+                    draw(&context, size, window, now: ground.date, low: min(threshold ?? low, low), high: max(threshold ?? high, high))
                 }
                 .accessibilityElement().accessibilityLabel(summary)
             } else {
@@ -200,6 +180,12 @@ private struct HorizonCurve: View {
             ctx.stroke(path.offsetBy(dx: 0, dy: CGFloat(i * 3)), with: .color(mint.opacity(0.1 - Double(i) * 0.012)))
         }
         ctx.stroke(path, with: .color(mint), lineWidth: 2)
+        if let threshold {
+            var limit = Path()
+            limit.move(to: CGPoint(x: 0, y: y(threshold)))
+            limit.addLine(to: CGPoint(x: w, y: y(threshold)))
+            ctx.stroke(limit, with: .color(HorizonInk.coral), style: StrokeStyle(lineWidth: 1.5, dash: [5,4]))
+        }
         let font = Font.archivo(w < 510 ? 12 : 14, weight: .semiBold)
         guard let current = window.points.min(by: { abs($0.time.timeIntervalSince(now)) < abs($1.time.timeIntervalSince(now)) }) else { return }
         let point = CGPoint(x: x(now), y: y(current.height))

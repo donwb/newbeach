@@ -18,19 +18,46 @@ struct BoardEntry: TimelineEntry {
     /// stays right even when the fetch is skipped.
     var ground: GroundState { GroundState.compute(at: date) }
 
-    var verdict: Verdict {
-        if let soloRamp {
-            let others = ramps.filter { $0.accessID != soloRamp.accessID && $0.category == .open }
-            let solo = VerdictBuilder.build(ramps: [soloRamp], tide: tide, sunset: nil,
-                                            now: date, dataAge: stale ? 9999 : nil)
-            _ = others
-            return solo
-        }
-        return VerdictBuilder.build(ramps: ramps, tide: tide, sunset: nil,
-                                    now: date, dataAge: stale ? 9999 : nil)
+    var displayedRamps: [Ramp] { soloRamp.map { [$0] } ?? ramps }
+
+    func overnight(_ ramp: Ramp) -> Bool {
+        guard !stale, let report = outlook?.ramp(for: ramp.accessID) else { return false }
+        return report.risk == "closed_now" && report.reason == "overnight"
     }
 
-    var openCount: Int { ramps.filter { $0.category == .open }.count }
+    func status(_ ramp: Ramp) -> String {
+        overnight(ramp) ? "Overnight" : ramp.statusLabel
+    }
+
+    var allOvernight: Bool { !displayedRamps.isEmpty && displayedRamps.allSatisfy(overnight) }
+    var openCount: Int { displayedRamps.filter { $0.category == .open && !overnight($0) }.count }
+
+    var headline: String {
+        if displayedRamps.isEmpty { return "Waiting for ramps" }
+        if allOvernight { return "Closed overnight" }
+        if let soloRamp { return status(soloRamp) }
+        return "\(openCount) of \(ramps.count) open"
+    }
+
+    var summary: String {
+        if displayedRamps.isEmpty { return "No data yet" }
+        if stale { return "Last known status" }
+        if let hint = outlookCompactLine { return hint }
+        if allOvernight { return "Driving hours over" }
+        if let soloRamp {
+            if let since = soloRamp.statusSince { return "Since " + SinceFormatter.string(from: since, now: date) }
+            return soloRamp.category == .limited ? soloRamp.accessStatus.replacingOccurrences(of: "OPEN - ", with: "").capitalized : "Beach access"
+        }
+        let exceptions = ramps.filter { $0.category != .open || overnight($0) }
+        if exceptions.isEmpty { return "All ramps open" }
+        if exceptions.count == 1, let ramp = exceptions.first {
+            return ramp.shortDisplayName + " · " + status(ramp)
+        }
+        let limited = exceptions.filter { $0.category == .limited && !overnight($0) }.count
+        let closed = exceptions.count - limited
+        return [limited > 0 ? "\(limited) limited" : nil, closed > 0 ? "\(closed) closed" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
 
     // MARK: Server prediction hints
     //
