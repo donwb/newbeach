@@ -567,15 +567,6 @@ html[data-ground='night'] .cam-tab[aria-pressed='true'] {
   color: var(--ink2);
 }
 
-/* ---------- Surf line (detail status band) ---------- */
-
-.band-surf {
-  font-size: 13px;
-  font-style: italic;
-  color: var(--ink2);
-  margin-top: 8px;
-}
-
 /* ---------- Ask (a question box over the outlook) ---------- */
 
 .ask {
@@ -1012,170 +1003,6 @@ html[data-ground='night'] .ask-send {
   text-decoration: underline;
 }
 
-/* ---------- Detail screen ---------- */
-
-.detail-hero {
-  padding: 28px 0 0;
-}
-
-.detail-hero .hero-kicker {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--ink2);
-}
-
-.detail-hero h1 {
-  margin-top: 6px;
-  font-size: 62px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 0.94;
-}
-
-.status-band {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 22px;
-  padding: 20px 22px;
-  background: var(--open-card-bg);
-  border: 2px solid var(--open-card-border);
-}
-.status-band.is-limited {
-  background: var(--c-limited);
-  border-color: var(--c-limited);
-  color: var(--limited-ink);
-}
-.status-band.is-closed {
-  background: var(--c-closed);
-  border-color: var(--c-closed);
-  color: #fff;
-}
-
-.status-band .band-mark {
-  flex: none;
-  width: 16px;
-  height: 40px;
-  background: var(--c-open);
-}
-.status-band.is-limited .band-mark {
-  background: var(--limited-ink);
-}
-.status-band.is-closed .band-mark {
-  background: #fff;
-}
-
-.status-band .band-status {
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  line-height: 1;
-}
-.status-band .band-since {
-  margin-top: 4px;
-  font-size: 15px;
-  opacity: 0.75;
-}
-
-.status-band .band-outlook {
-  margin-left: auto;
-  max-width: 40%;
-  font-size: 17px;
-  line-height: 1.35;
-  text-align: right;
-}
-
-/* Today's midnight-to-midnight band. */
-.day-band {
-  padding: 24px 0;
-}
-
-.day-band-track {
-  position: relative;
-  display: flex;
-  gap: 2px;
-  height: 18px;
-  margin-top: 18px;
-}
-
-.day-band-seg {
-  height: 100%;
-}
-.day-band-seg.is-open {
-  background: var(--c-open);
-}
-.day-band-seg.is-limited {
-  background: var(--c-limited);
-}
-.day-band-seg.is-closed {
-  background: var(--c-closed);
-}
-.day-band-seg.is-gap {
-  background: var(--tidefill);
-}
-
-.day-band-now {
-  position: absolute;
-  top: -9px;
-  bottom: -9px;
-  width: 3px;
-  background: var(--ink);
-}
-
-.day-band-labels {
-  position: relative;
-  height: 44px;
-  margin-top: 8px;
-}
-
-.day-band-label {
-  position: absolute;
-  top: 0;
-}
-.day-band-label .seg-time {
-  font-size: 15px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.day-band-label .seg-name {
-  font-size: 13px;
-  color: var(--ink2);
-  white-space: nowrap;
-}
-
-/* Detail two-up: tide + 48h feed. */
-.detail-two {
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 40px;
-  padding-bottom: 24px;
-}
-
-/* Other ramps switcher. */
-.other-ramps {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 24px;
-  padding: 8px 0 24px;
-}
-
-.other-ramp {
-  display: block;
-  border-top: 4px solid var(--rule2);
-  padding: 10px 0 12px;
-  font-size: 16px;
-  color: var(--ink2);
-}
-.other-ramp[aria-current='true'] {
-  border-top-color: var(--accent);
-  color: var(--ink);
-  font-weight: 800;
-}
-
 /* ---------- Stat screens (/tide /water /wind) ---------- */
 
 .stat-screen {
@@ -1260,8 +1087,7 @@ html[data-ground='night'] .ask-send {
     padding: 4px 8px;
   }
 
-  .tide-weather,
-  .detail-two {
+  .tide-weather {
     grid-template-columns: 1fr;
     gap: 24px;
   }
@@ -1334,26 +1160,8 @@ html[data-ground='night'] .ask-send {
     font-size: 10px;
   }
 
-  .detail-hero h1,
   .stat-screen h1 {
     font-size: 34px;
   }
-  .status-band {
-    flex-wrap: wrap;
-    padding: 14px 16px;
-  }
-  .status-band .band-status {
-    font-size: 20px;
-  }
-  .status-band .band-outlook {
-    margin-left: 0;
-    max-width: none;
-    text-align: left;
-    font-size: 14px;
-    flex-basis: 100%;
-  }
-  .other-ramps {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, 1fr);
-  }
+
 }
