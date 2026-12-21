@@ -15,6 +15,27 @@ struct RampMetadataDecodingTests {
     "access_id": "NSB-001", "location": "S OF FLAGLER", "last_updated": "2026-08-15T12:00:00Z"
     """
 
+    @Test func permitOnlyPreservesCategoryAndRawHistory() throws {
+        let ramp = try decode("""
+        {"id": 3, "ramp_name": "CRAWFORD RD", "access_status": "OPEN - PERMIT HOLDER ONLY",
+         "status_category": "limited", "object_id": 179, "city": "NEW SMYRNA BEACH",
+         "access_id": "NS-108", "location": "800 BLK N ATLANTIC AV"}
+        """)
+        #expect(ramp.category == .limited)
+        #expect(ramp.statusLabel == "Permit only")
+        #expect(StatusCategory.closed.label(for: ramp.accessStatus) == "Closed")
+        let entry = ActivityEntry(id: 1, accessID: ramp.accessID, accessStatus: ramp.accessStatus,
+                                  recordedAt: Date())
+        #expect(entry.category == .limited)
+        #expect(entry.statusDisplay == "Open — permit holder only")
+        let interval = RampInterval(status: " open - permit holder only ", category: "",
+                                    start: entry.recordedAt, end: entry.recordedAt.addingTimeInterval(60))
+        #expect(interval.statusCategory == .limited)
+        #expect(interval.statusCategory.label(for: interval.status) == "Permit only")
+        #expect(StatusCategory.limited.label(for: "4X4 ONLY") == "Limited")
+        #expect(StatusCategory(accessStatus: "UNRECOGNIZED") == .closed)
+    }
+
     @Test func decodesWithoutMetadata() throws {
         let ramp = try decode("{\(base)}")
         #expect(ramp.shortName == nil)

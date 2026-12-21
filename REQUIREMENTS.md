@@ -116,6 +116,7 @@ The existing system is a monorepo (`donwb/beach`) containing:
 | 4X4 ONLY | Limited | Yellow |
 | CLOSING IN PROGRESS | Limited | Yellow |
 | OPEN - ENTRANCE ONLY | Limited | Yellow |
+| OPEN - PERMIT HOLDER ONLY | Limited | Yellow |
 | CLOSED | Closed | Red |
 | CLOSED FOR HIGH TIDE | Closed | Red |
 | CLOSED - AT CAPACITY | Closed | Red |
@@ -535,26 +536,17 @@ Current model (August 2026):
 
 **URL pattern:**
 ```
-https://{GIS_HOST}/arcgis/rest/services/Beaches/MapServer/7/query?where=AccessStatus='{status}'&outFields=*&f=json
+https://{GIS_HOST}/arcgis/rest/services/Beaches/MapServer/7/query?where=1%3D1&outFields=AccessName,AccessStatus,OBJECTID,City,AccessID,GeneralLoc&returnGeometry=false&f=json
 ```
 
-**URL encoding note:** The GIS server requires spaces in the status value to be URL-encoded as `%20`, but single quotes must remain as raw literal characters (not percent-encoded). For example: `where=AccessStatus='closed%20for%20high%20tide'`. Using standard URL encoding libraries will break the query because they encode single quotes as `%27`.
-
-The ingester queries for each status value separately in a loop. The status values are **lowercase** in the query (the GIS server handles case matching):
-
-```
-open, closed, closed for high tide, 4x4 only, closing in progress,
-closed - cleared for turtles, closed - at capacity, open - entrance only
-```
-
-**Note:** Not all status values will have ramps at any given time. A query returning zero features is normal (the GIS server returns `{"features": []}` with HTTP 200), not an error. The ingester must continue processing all remaining statuses even if some return empty results or fail.
+Fetch the entire ramp layer so new county status labels are included automatically. Retry ArcGIS errors, empty snapshots, and responses that exceed the transfer limit. A missing known ramp, duplicate ID, invalid feature, or write failure degrades health and leaves the last clean poll time unchanged. Continue updating valid ramps and preserve the previous observation for any missing ramp.
 
 **GIS response fields extracted:** `AccessName`, `AccessStatus`, `OBJECTID`, `City`, `AccessID`, `GeneralLoc` — found in `features[].attributes`.
 
 ### 11.3 Behavior
 
 - Poll Volusia County GIS endpoint every 60 seconds
-- Query each status type separately (loop through all known status values)
+- Preserve the raw county status and classify permit-only access as limited
 - Upsert into `ramp_status` table on `access_id` conflict
 - On status change, insert a row into `ramp_status_history`
 - Log all polling activity with structured logging
@@ -636,6 +628,7 @@ All values via environment variables:
 | CLOSED - CLEARED FOR TURTLES | CLOSED-TRTL |
 | CLOSING IN PROGRESS | CLOSING |
 | OPEN - ENTRANCE ONLY | ENTER ONLY |
+| OPEN - PERMIT HOLDER ONLY | PERMIT ONLY |
 
 **Status differentiation (no color — e-ink monochrome):**
 - Open → **bold** (font-weight 800)
@@ -1209,7 +1202,7 @@ These items are not in scope for the initial rebuild but the architecture should
 
 **Status abbreviation (Liquid logic in template):**
 - Long GIS strings abbreviated to ≤12 characters per requirements table
-- `CLOSED FOR HIGH TIDE` → `CLOSED-TIDE`, `CLOSED - AT CAPACITY` → `CLOSED-FULL`, `CLOSED - CLEARED FOR TURTLES` → `CLOSED-TRTL`, `CLOSING IN PROGRESS` → `CLOSING`, `OPEN - ENTRANCE ONLY` → `ENTER ONLY`
+- `CLOSED FOR HIGH TIDE` → `CLOSED-TIDE`, `CLOSED - AT CAPACITY` → `CLOSED-FULL`, `CLOSED - CLEARED FOR TURTLES` → `CLOSED-TRTL`, `CLOSING IN PROGRESS` → `CLOSING`, `OPEN - ENTRANCE ONLY` → `ENTER ONLY`, `OPEN - PERMIT HOLDER ONLY` → `PERMIT ONLY`
 - Short statuses (`OPEN`, `CLOSED`, `4X4 ONLY`) pass through unchanged
 
 **TRMNL polling plugin configuration (two URLs, line-break separated):**

@@ -4,7 +4,7 @@ import BeachStatus
 struct HeaderBand: View {
     let camera: Camera?
     let mode: CamMode
-    let framing: TVMetrics.Framing
+    let palette: HorizonPalette
     let weatherCells: [WeatherCell]
     let time: String
     let staleMinutes: Int?
@@ -12,14 +12,14 @@ struct HeaderBand: View {
     let cameraEnabled: Bool
     let surfaceOpen: Bool
     let focus: FocusState<RootFocus?>.Binding
-    let onToggle: () -> Void
+    let onShowCameras: () -> Void
     let onMove: (MoveCommandDirection) -> Void
     let onOpenOutlook: () -> Void
     let onOpenAsk: () -> Void
     let onReturn: () -> Void
 
     var body: some View {
-        HStack(spacing: 36) {
+        HStack(spacing: 46) {
             cameraButton
             Spacer(minLength: 0)
             if toolsOpen {
@@ -28,28 +28,37 @@ struct HeaderBand: View {
                 Text("↓ Back to surf").tv(26, .semiBold).foregroundStyle(TVInk.sand)
             } else {
                 ForEach(weatherCells) { cell in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(cell.label).tvLabel(24, color: TVInk.typeMuted)
-                        Text(cell.value).tv(34, .bold, tracking: -0.015)
-                            .foregroundStyle(TVInk.type)
+                    HStack(spacing: 14) {
+                        Image(systemName: cell.label == "Sunset" ? "sunset" : cell.label == "Low" ? "moon.stars" : "sun.max")
+                            .font(.system(size: 36, weight: .regular))
+                            .foregroundStyle(palette.gold)
+                            .accessibilityHidden(true)
+                        Text(cell.label).tvLabel(22, color: palette.dim)
+                        Text(cell.value).tv(34, .semiBold, tracking: -0.02)
+                            .foregroundStyle(palette.ink)
                     }
                 }
             }
             VStack(alignment: .trailing, spacing: 4) {
-                Text(time).tv(46, .bold, tracking: -0.03).monospacedDigit()
-                    .foregroundStyle(TVInk.type)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    let parts = time.split(separator: " ")
+                    Text(String(parts.first ?? "")).tv(51, .semiBold, tracking: -0.035).monospacedDigit()
+                    if parts.count > 1 { Text(String(parts[1])).tv(29, .semiBold) }
+                }
+                .foregroundStyle(palette.ink)
                 if let staleMinutes {
                     Text("Stale · \(staleMinutes) min").tv(24, .bold)
                         .foregroundStyle(TVInk.sand)
                         .accessibilityIdentifier("staleChip")
                 }
             }
-            .padding(.leading, 32)
+            .padding(.leading, 45)
             .overlay(alignment: .leading) { Rectangle().fill(TVInk.rule).frame(width: 2) }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.72)
-        .padding(.horizontal, TVMetrics.sidePad)
+        .padding(.horizontal, 76)
+        .frame(maxWidth: .infinity)
         .frame(height: TVMetrics.header)
     }
 
@@ -62,36 +71,30 @@ struct HeaderBand: View {
     }
 
     private var cameraButton: some View {
-        Button(action: onToggle) {
-            HStack(spacing: 21) {
-                Text("‹").tv(42, .bold)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(camera?.name ?? "Volusia Beach")
-                        .tv(43, .extraBold, tracking: -0.025)
-                        .foregroundStyle(TVInk.type)
-                    Text(modeLabel).tvLabel(22, color: mode == .live ? TVInk.sand : TVInk.type)
+        Button(action: onShowCameras) {
+            HStack(spacing: 22) {
+                HorizonMark(day: palette.day).foregroundStyle(palette.gold)
+                Text(camera?.name ?? "Volusia Beach")
+                    .tv(43, .bold, tracking: -0.035)
+                    .foregroundStyle(palette.ink)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(palette.dim)
+                HStack(spacing: 13) {
+                    Circle().frame(width: 13, height: 13)
+                    Text(modeLabel).tv(22, .semiBold, tracking: 0.12).textCase(.uppercase)
                         .accessibilityIdentifier("camStrip.watching")
                 }
-                Text("›").tv(42, .bold)
-                if cameraEnabled {
-                    HStack(spacing: 12) {
-                        Image(systemName: framing == .wide ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
-                            .font(.archivo(24, weight: .bold))
-                        Text(framing.action).tv(26, .bold)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
-                    .overlay(Rectangle().strokeBorder(TVInk.sand.opacity(0.55), lineWidth: 2))
-                }
+                .foregroundStyle(mode == .live ? palette.aqua : palette.dim)
             }
-            .foregroundStyle(TVInk.sand)
         }
         .buttonStyle(BareButtonStyle())
         .disabled(!cameraEnabled)
         .focused(focus, equals: .camera)
         .accessibilityIdentifier(camera.map { "camStrip.\($0.id)" } ?? "camera.unavailable")
-        .accessibilityLabel("\(camera?.name ?? "Volusia Beach"), \(modeLabel), \(framing.rawValue)")
+        .accessibilityLabel("\(camera?.name ?? "Volusia Beach"), \(modeLabel), Wide")
         .accessibilityValue("watching")
-        .accessibilityHint("Select for \(framing.action). Left or right changes camera. Up for outlook and Ask. Down for ramps.")
+        .accessibilityHint("Select to show cameras. Left or right changes camera. Up for outlook and Ask. Down for ramps.")
         .onMoveCommand(perform: onMove)
     }
 

@@ -2,6 +2,7 @@ package predict
 
 import (
 	"github.com/donwb/beach/api/internal/models"
+	"github.com/donwb/beach/api/internal/nwsfc"
 	"time"
 )
 
@@ -12,14 +13,16 @@ type SurfIssue struct {
 	Station  string
 	Report   *SurfReport
 	Inputs   struct {
-		ForecastAt    time.Time          `json:"forecast_at"`
-		Wave          *models.WaveSample `json:"wave,omitempty"`
-		Tide          TideContext        `json:"tide"`
-		WindRetrieved *time.Time         `json:"wind_retrieved,omitempty"`
-		WindAt        *time.Time         `json:"wind_at,omitempty"`
-		WindDeg       *float64           `json:"wind_deg,omitempty"`
-		WindMph       *float64           `json:"wind_mph,omitempty"`
-		ZoneIssued    *time.Time         `json:"zone_issued,omitempty"`
-		ZoneHeight    string             `json:"zone_height,omitempty"`
+		Baseline      *SurfReport          `json:"baseline,omitempty"`
+		SurfaceGrid   *nwsfc.SurfaceInputs `json:"surface_grid,omitempty"`
+		ForecastAt    time.Time            `json:"forecast_at"`
+		Wave          *models.WaveSample   `json:"wave,omitempty"`
+		Tide          TideContext          `json:"tide"`
+		WindRetrieved *time.Time           `json:"wind_retrieved,omitempty"`
+		WindAt        *time.Time           `json:"wind_at,omitempty"`
+		WindDeg       *float64             `json:"wind_deg,omitempty"`
+		WindMph       *float64             `json:"wind_mph,omitempty"`
+		ZoneIssued    *time.Time           `json:"zone_issued,omitempty"`
+		ZoneHeight    string               `json:"zone_height,omitempty"`
 	}
 }

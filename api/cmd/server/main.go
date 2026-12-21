@@ -227,6 +227,9 @@ func main() {
 	if os.Getenv("SURF_REPORT_ENABLED") != "false" {
 		outlookSvc.SetWeatherClient(weatherClient)
 		outlookSvc.EnableSurfReport(ndbcStation)
+		if os.Getenv("FLAGLER_SURFACE_ENABLED") != "false" {
+			outlookSvc.SurfaceGrid = nwsfc.NewClient(nwsBaseURL, nwsLandGrid, nwsMarineGrid)
+		}
 	}
 
 	// Weekend outlook service — nil when disabled, which unregisters the

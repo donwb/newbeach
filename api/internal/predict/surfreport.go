@@ -33,11 +33,13 @@ const coastNormalDeg = 90.0
 
 // SurfReport is the beach-wide casual surf line served on the outlook.
 type SurfReport struct {
-	Line        string     `json:"line"`
-	Quality     string     `json:"quality,omitempty"`
-	HeightLabel string     `json:"height_label,omitempty"`
-	RipRisk     string     `json:"rip_risk,omitempty"` // NWS SRF verbatim: Low|Moderate|High
-	ObservedAt  *time.Time `json:"observed_at,omitempty"`
+	ModelVersion string     `json:"model_version,omitempty"`
+	Surface      string     `json:"surface,omitempty"`
+	Line         string     `json:"line"`
+	Quality      string     `json:"quality,omitempty"`
+	HeightLabel  string     `json:"height_label,omitempty"`
+	RipRisk      string     `json:"rip_risk,omitempty"` // NWS SRF verbatim: Low|Moderate|High
+	ObservedAt   *time.Time `json:"observed_at,omitempty"`
 }
 
 // surfHeightLabel maps buoy significant wave height to surfer terms.
@@ -182,10 +184,11 @@ func BuildSurfReport(now time.Time, wave *models.WaveSample, cond *weather.Condi
 	// line, and the boards and outlook already carry closure risk.
 	obs := wave.Time
 	return &SurfReport{
-		Line:        line,
-		Quality:     quality,
-		HeightLabel: heightLabel,
-		RipRisk:     rip,
-		ObservedAt:  &obs,
+		ModelVersion: RegionalRules,
+		Line:         line,
+		Quality:      quality,
+		HeightLabel:  heightLabel,
+		RipRisk:      rip,
+		ObservedAt:   &obs,
 	}
 }

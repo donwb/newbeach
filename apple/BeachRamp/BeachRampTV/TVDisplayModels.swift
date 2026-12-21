@@ -44,11 +44,10 @@ struct WeatherCell: Identifiable, Equatable {
     var id: String { label }
 }
 
-/// The verdict row: an accent bar and two lines of server copy.
+/// Server copy for the ramp summary and city list.
 struct TVVerdictModel: Equatable {
     let headline: String
     let detail: String
-    let barColor: Color
     var aside: String?
 }
 
@@ -63,23 +62,7 @@ struct TVRampRowModel: Identifiable, Equatable {
     let nextLabel: String?
 }
 
-/// Typography only. Preserve the server line, including any further sentences.
-struct TVSurfBoxModel: Equatable {
-    let line: String
-    let period: Int?
-    let risk: String?
-    let detail: String
-
-    var headline: String {
-        guard let split = line.range(of: ". ") else { return line }
-        return String(line[...split.lowerBound])
-    }
-
-    var aside: String? {
-        guard let split = line.range(of: ". ") else { return nil }
-        return String(line[split.upperBound...])
-    }
-}
+typealias TVSurfBoxModel = HorizonSurf
 
 /// One row of the Beach outlook table.
 struct TVOutlookDayRow: Identifiable, Equatable {

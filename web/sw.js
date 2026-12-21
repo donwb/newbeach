@@ -5,16 +5,18 @@
  * asset — the fetch handler is cache-first for static files, so a stale
  * cache otherwise masks the new code until this constant changes.
  */
-const CACHE_NAME = 'beach-ramps-v39';
+const CACHE_NAME = 'beach-ramps-v42';
 
 const STATIC_ASSETS = [
   '/',
-  '/app.js?v=28',
-  '/styles.css?v=29',
+  '/app.js?v=31',
+  '/styles.css?v=31',
   '/manifest.json',
   '/icons/icon.svg',
   '/js/api.js',
   '/js/cam.js',
+  '/horizon.css?v=3',
+  '/js/horizon.js',
   '/js/format.js',
   '/js/order.js',
   '/js/router.js',
@@ -23,8 +25,8 @@ const STATIC_ASSETS = [
   '/js/store.js',
   '/js/tide.js',
   '/js/verdict.js',
-  '/js/views/board.js',
-  '/js/views/detail.js',
+  '/js/views/board.js?v=42',
+  '/js/views/detail.js?v=41',
   '/js/views/stat.js',
   '/fonts/archivo-400.woff2',
   '/fonts/archivo-600.woff2',

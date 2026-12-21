@@ -19,6 +19,7 @@ final class FieldBook {
     var presented = false
     var setup = false
     let journal: FieldJournal
+    let upload = FieldUploadIndicator()
 
     #if DEBUG
     static var demo: Bool { ProcessInfo.processInfo.arguments.contains("--field-demo") }
@@ -30,9 +31,10 @@ final class FieldBook {
         let key: String
         let host: String
         let mediaKey: String
-        var client: FieldClient {
+        func client(progress: FieldClient.ProgressHandler? = nil) -> FieldClient {
             FieldClient(base: URL(string: "https://beach.donwb.com/api/v2/field-reports")!,
-                        token: key, archiveURL: FieldClient.studioURL(host: host), archiveKey: mediaKey)
+                        token: key, archiveURL: FieldClient.studioURL(host: host), archiveKey: mediaKey,
+                        progress: progress)
         }
     }
 
@@ -61,7 +63,7 @@ final class FieldBook {
         // Never forward an existing secret to a newly typed destination.
         if let current, !current.host.isEmpty && current.host != host { throw FieldClient.Failure.invalid }
         let settings = Settings(key: token, host: host, mediaKey: media)
-        try await settings.client.check()
+        try await settings.client().check()
         try KeychainStore.write(String(decoding: JSONEncoder().encode(settings), as: UTF8.self), account: account)
         enrolled = true
         setup = false
@@ -93,6 +95,7 @@ final class FieldBook {
             return
         }
         #endif
+        if !busy { await upload.reconcile(reports) }
         if deleting > 0 || reports.contains(where: \.pending) { syncSoon() }
     }
 
@@ -113,7 +116,10 @@ final class FieldBook {
             syncRequested = true
             return
         }
-        guard let client = credentials?.client else { return }
+        guard let credentials else { return }
+        let client = credentials.client { [upload] id, progress in
+            await upload.receive(id, progress)
+        }
         busy = true
         defer {
             busy = false
@@ -136,6 +142,7 @@ final class FieldBook {
             issue = "Sync paused. Changes are saved on this phone."
         }
         await load()
+        await upload.reconcile(reports)
         if deleting > 0 || reports.contains(where: \.pending) { schedule() }
         else { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshID) }
     }
@@ -150,6 +157,7 @@ final class FieldBook {
 
     func remove(_ report: FieldReport) async throws {
         try await journal.delete(report.id)
+        await upload.remove(report.id)
         syncSoon()
         await load()
     }

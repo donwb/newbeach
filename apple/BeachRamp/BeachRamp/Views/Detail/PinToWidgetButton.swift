@@ -7,22 +7,24 @@ import BeachStatus
 struct PinToWidgetButton: View {
     let isPinned: Bool
     let action: () -> Void
-    @Environment(\.ground) private var ground
 
     var body: some View {
-        let t = ground.tokens
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: isPinned ? "pin.fill" : "pin")
                     .font(.system(size: 13, weight: .semibold))
                 Text(isPinned ? "Pinned to widget" : "Pin to widget")
-                    .font(.archivo(12, weight: .extraBold))
+                    .font(.archivo(12, weight: .semiBold))
             }
-            .foregroundStyle(isPinned ? t.accent : t.ink2)
+            .foregroundStyle(isPinned ? HorizonInk.gold : HorizonInk.cream)
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(HorizonInk.rule.opacity(0.55), in: Capsule())
+            .overlay(Capsule().strokeBorder(isPinned ? HorizonInk.gold : HorizonInk.rule))
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressTintButtonStyle())
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("detail.pin")
         .accessibilityLabel(isPinned ? "Unpin from widget" : "Pin to widget")
     }
 }

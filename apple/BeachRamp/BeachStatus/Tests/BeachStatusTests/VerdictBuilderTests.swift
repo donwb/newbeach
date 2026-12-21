@@ -104,6 +104,19 @@ struct VerdictBuilderTests {
         #expect(verdict.headline == "Beachway Av entrance only")
     }
 
+    @Test func permitOnlyOnARisingTide() {
+        var ramps = allOpen()
+        ramps[1] = ramp("CRAWFORD RD", "OPEN - PERMIT HOLDER ONLY", since: at(11, 15))
+        let verdict = VerdictBuilder.build(
+            ramps: ramps,
+            tide: tide(direction: "Rising", predictions: []),
+            sunset: nil, now: at(13, 30)
+        )
+        #expect(verdict.category == .limited)
+        #expect(verdict.headline == "Crawford Rd permit only")
+        #expect(verdict.subline == "permit only since 11:15 AM · four others fully open")
+    }
+
     // MARK: README scenario: Stale data
 
     @Test func staleScenario() {

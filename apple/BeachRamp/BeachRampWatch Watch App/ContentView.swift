@@ -108,7 +108,7 @@ struct WatchRampRow: View {
                     .font(.footnote.weight(.semibold))
                     .lineLimit(1)
 
-                Text(ramp.accessStatus.titleCased)
+                Text(StatusCategory.compactRestriction(for: ramp.accessStatus) ?? ramp.accessStatus.titleCased)
                     .font(.caption2)
                     .foregroundStyle(ramp.category.watchColor)
                     .lineLimit(1)

@@ -1,5 +1,5 @@
 /**
- * The board: verdict band, city tabs, filter counts, ramp grid, live cam,
+ * Horizon board: panoramic cam, surf, access controls, ramp grid,
  * tide + forecast, recent changes. Mounts once; granular updaters subscribe
  * to store keys, and the ramp grid reconciles keyed card elements so the
  * 60-second poll never replays animations or drops scroll position.
@@ -8,8 +8,7 @@
 import { escapeHTML, prettyRampName, titleCase, sinceString, clock, categoryFromStatus } from '../format.js';
 import { boardAside, buildVerdict, statusPhrase, nextExtreme, tideIsRising } from '../verdict.js';
 import { sortRampsForCity } from '../order.js';
-import { curvePoints, renderTideChartSVG } from '../tide.js';
-import { easternMidnight } from '../format.js';
+import { bearing, brand, horizonChart, icon, isOvernightClosed, splitSurf, windIcon } from '../horizon.js';
 import { events as solarEvents } from '../solar.js';
 import { mountCam, setCamSource, unmountCam, pickCamera, camSource, camSelectable } from '../cam.js';
 import { loadCameras } from '../api.js';
@@ -35,7 +34,7 @@ export function createBoardView(store) {
   function visibleRamps(s) {
     let list = sortRampsForCity(cityRamps(s), s.selectedCity);
     if (s.selectedStatus !== 'all') {
-      list = list.filter((r) => (r.status_category || categoryFromStatus(r.access_status)) === s.selectedStatus);
+      list = list.filter((r) => cardCategory(r, s) === s.selectedStatus);
     }
     return list;
   }
@@ -44,81 +43,127 @@ export function createBoardView(store) {
 
   function mount(container) {
     root = container;
+    root.classList.add('horizon');
+    document.title = 'Volusia Beach Info — Live Ramp Status';
     root.innerHTML = `
-      <header class="topbar">
-        <div>
-          <div class="brand">Volusia Beach Info</div>
-        </div>
-        <span class="brand-sub">Volusia County, FL</span>
-        <div class="topbar-right">
-          <a class="app-link" href="https://apps.apple.com/us/app/volusia-beach-info/id6761724123" rel="noopener">Get the app <span class="chev">›</span></a>
-          <span class="freshness" id="freshness"><span class="dot"></span><span id="freshness-text">Waiting for data</span></span>
-          <span class="phase-name" id="phase-name"></span>
-          <span class="clock tabular" id="board-clock"></span>
-        </div>
+      <header class="mast" id="today">
+        <a class="wordmark" href="#today"><span id="sun-mark"></span>Volusia Beach Info</a>
+        <nav class="board-nav" aria-label="Board">
+          <a href="#today">${icon('sunset', 23)}Today</a>
+          <a href="#access">${icon('car', 23)}Ramps</a>
+          <a href="#outlook">${icon('cal', 23)}Outlook</a>
+          <button type="button" data-gallery>${icon('camera', 23)}Cameras</button>
+        </nav>
+        <div class="temperatures"></div>
+        <time id="board-clock"></time>
+        <a class="get-app" aria-label="Get the app" href="https://apps.apple.com/us/app/volusia-beach-info/id6761724123" rel="noopener">${icon('phone', 19)}<span>Get the app</span></a>
       </header>
+      <div id="delay" role="status" hidden></div>
+      <section id="cam-section" aria-label="Beach cameras" hidden>
+        <div class="panorama">
+          <div class="cam-frame">
+            <video id="cam-video" muted playsinline autoplay></video>
+            <img class="cam-still" id="cam-still" alt="" hidden>
+            <div class="cam-offline" id="cam-offline" hidden>
+              <h3 id="cam-offline-title">Cam offline</h3>
+              <p id="cam-offline-note">Reconnecting.</p>
+            </div>
+          </div>
 
-      <nav class="citytabs" id="citytabs" aria-label="City"></nav>
-      <button class="city-select" id="city-select" aria-haspopup="listbox">
-        <span id="city-select-label"></span>
-        <span class="count-note"><span id="city-count"></span> cities <span class="caret">⌄</span></span>
-      </button>
-
-      <section class="verdict" id="verdict" data-category="open">
-        <div class="verdict-main">
-          <div class="verdict-bar"></div>
-          <div class="verdict-text">
-            <h1 id="verdict-headline">&nbsp;</h1>
-            <p class="verdict-sub" id="verdict-subline"></p>
-            <p class="verdict-aside" id="verdict-aside" hidden></p>
+          <div class="cam-controls">
+            <button type="button" data-gallery aria-label="Choose camera">
+              <span class="cam-mode" id="cam-mode">Cam</span><span id="cam-name"></span>⌄
+            </button>
+            <div class="transport">
+              <button id="playback" aria-label="Play" hidden>${icon('play', 18)}</button>
+              <button data-step="-1" aria-label="Previous camera">${icon('back', 18)}</button>
+              <button data-step="1" aria-label="Next camera">${icon('forward', 18)}</button>
+              <button id="expand-camera" aria-label="Expand camera">${icon('expand', 18)}</button>
+            </div>
           </div>
         </div>
-        <div class="verdict-stats">
-          <a class="stat-cell hover-accent" href="/tide">
-            <span class="stat-label">Tide <span class="chev">›</span></span>
-            <div class="stat-value" id="stat-tide">—</div>
-            <div class="stat-detail" id="stat-tide-detail"></div>
-          </a>
-          <a class="stat-cell hover-accent" href="/water">
-            <span class="stat-label">Water · Air <span class="chev">›</span></span>
-            <div class="stat-value" id="stat-water">—</div>
-            <div class="stat-detail" id="stat-water-detail"></div>
-          </a>
-          <a class="stat-cell hover-accent" href="/wind">
-            <span class="stat-label">Wind <span class="chev">›</span></span>
-            <div class="stat-value" id="stat-wind">—</div>
-            <div class="stat-detail" id="stat-wind-detail"></div>
-          </a>
-        </div>
+        <div id="cam-tabs" hidden></div>
       </section>
-
-      <div class="filters" id="filters">
-        <button class="filter-btn" data-status="all" aria-pressed="true">All <span class="count">0</span></button>
-        <button class="filter-btn" data-status="open" aria-pressed="false">Open <span class="count">0</span></button>
-        <button class="filter-btn" data-status="limited" aria-pressed="false">Limited <span class="count">0</span></button>
-        <button class="filter-btn" data-status="closed" aria-pressed="false">Closed <span class="count">0</span></button>
-      </div>
-
-      <section class="ramp-grid" id="ramp-grid" aria-live="polite"></section>
-
-      <section class="weekend" id="weekend-section" hidden>
-        <div class="weekend-cols">
-          <div class="weekend-main" id="weekend-main">
-            <div class="section-head">
-              <span class="kicker">When should I go?</span>
-              <span class="section-note" id="weekend-note">The week ahead</span>
-            </div>
-            <p class="weekend-headline" id="weekend-headline"></p>
-            <div class="weekend-days" id="weekend-days"></div>
+      <button id="summary" type="button" aria-controls="access">
+        ${icon('car', 32)}
+        <span class="summary-copy">
+          <span id="summary-city"></span>
+          <strong id="verdict-headline"></strong>
+          <span id="verdict-subline"></span>
+          <span id="verdict-aside" hidden></span>
+        </span>
+        <span class="ramp-count"><b></b><small>Ramps open</small></span>
+      </button>
+      <section class="conditions">
+        <div class="surf-read">
+          <div class="surf-copy">
+            <div class="eyebrow">Surf report <span id="observation"></span></div>
+            <h1 id="surf-title"></h1>
+            <p id="surf-line"></p>
           </div>
-          <aside class="weekend-surf" id="weekend-surf" hidden>
-            <div class="section-head">
-              <span class="kicker">Surf</span>
-              <span class="section-note" id="surf-note"></span>
-            </div>
-            <p class="surf-line" id="surf-line"></p>
-          </aside>
+          <div class="measurements">
+            <div>${icon('swell', 39)}<small>Offshore</small><strong id="offshore"></strong></div>
+            <a href="/wind"><span id="bearing"></span><small>Wind forecast</small><strong id="wind"></strong></a>
+            <a href="/water">${icon('water', 38)}<small>Water</small><strong id="water"></strong></a>
+            <div id="risk">${icon('flag', 38)}<small>Rip risk</small><strong></strong></div>
+          </div>
         </div>
+        <a href="/tide" id="wave-chart"></a>
+      </section>
+      <div class="temperatures"></div>
+      <section id="access">
+        <div class="access-head">
+          <h2>Beach access</h2>
+          <select id="city-select" aria-label="City"></select>
+          <span id="freshness-text">Waiting for data</span>
+          <div class="filters" id="filters">
+            <button class="filter-btn" data-status="all" aria-pressed="true">All <span class="count">0</span></button>
+            <button class="filter-btn" data-status="open" aria-pressed="false">Open <span class="count">0</span></button>
+            <button class="filter-btn" data-status="limited" aria-pressed="false">Limited <span class="count">0</span></button>
+            <button class="filter-btn" data-status="closed" aria-pressed="false">Closed <span class="count">0</span></button>
+          </div>
+
+        </div>
+        <div id="ramp-grid" aria-live="polite"></div>
+      </section>
+      <div id="outlook">
+        <section class="weekend" id="weekend-section" hidden>
+          <div class="weekend-cols">
+            <div class="weekend-main" id="weekend-main">
+              <div class="section-head">
+                <span class="kicker">When should I go?</span>
+                <span class="section-note" id="weekend-note">The week ahead</span>
+              </div>
+              <p class="weekend-headline" id="weekend-headline"></p>
+              <div class="weekend-days" id="weekend-days"></div>
+            </div>
+          </div>
+        </section>
+        <div class="tide-weather">
+          <section>
+            <div class="section-head">
+              <span class="kicker">Today's tide</span>
+              <span class="section-note" id="tide-note"></span>
+            </div>
+
+            <div class="tide-extremes" id="tide-extremes"></div>
+          </section>
+          <section>
+            <div class="section-head">
+              <span class="kicker">Forecast</span>
+              <span class="section-note">NWS · six periods</span>
+            </div>
+            <div class="forecast-grid" id="forecast-grid"></div>
+          </section>
+        </div>
+
+      </div>
+      <section class="changes">
+        <div class="section-head">
+          <span class="kicker">Recent changes</span>
+          <span class="section-note">County feed</span>
+        </div>
+        <table class="changes-table"><tbody id="changes-body"></tbody></table>
       </section>
 
       <section class="apps" id="apps-section">
@@ -140,48 +185,6 @@ export function createBoardView(store) {
         </div>
       </section>
 
-      <section class="cam" id="cam-section" hidden>
-        <div class="section-head">
-          <span class="kicker" id="cam-kicker"><span class="cam-mode cam-mode--connecting" id="cam-mode">Cam</span><span class="cam-kicker-sep"> · </span><span id="cam-name"></span></span>
-          <span class="section-note">1280 × 270 · panoramic</span>
-        </div>
-        <div class="cam-tabs" id="cam-tabs" hidden></div>
-        <div class="cam-frame">
-          <video id="cam-video" muted playsinline autoplay></video>
-          <img class="cam-still" id="cam-still" alt="" hidden>
-          <div class="cam-offline" id="cam-offline" hidden>
-            <h3 id="cam-offline-title">Cam offline</h3>
-            <p id="cam-offline-note">Reconnecting.</p>
-          </div>
-        </div>
-      </section>
-
-      <div class="tide-weather">
-        <section>
-          <div class="section-head">
-            <span class="kicker">Today's tide</span>
-            <span class="section-note" id="tide-note"></span>
-          </div>
-          <div class="tide-chart-wrap" id="tide-chart"></div>
-          <div class="tide-extremes" id="tide-extremes"></div>
-        </section>
-        <section>
-          <div class="section-head">
-            <span class="kicker">Forecast</span>
-            <span class="section-note">NWS · six periods</span>
-          </div>
-          <div class="forecast-grid" id="forecast-grid"></div>
-        </section>
-      </div>
-
-      <section class="changes">
-        <div class="section-head">
-          <span class="kicker">Recent changes</span>
-          <span class="section-note">County feed</span>
-        </div>
-        <table class="changes-table"><tbody id="changes-body"></tbody></table>
-      </section>
-
       <footer class="foot">
         <span id="foot-sources">NOAA · NWS · Volusia County feed</span>
         <span class="foot-links"><a href="https://apps.apple.com/us/app/volusia-beach-info/id6761724123" rel="noopener">App Store</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy</a> · <a href="https://donwb.com" rel="author">donwb.com</a></span>
@@ -196,18 +199,20 @@ export function createBoardView(store) {
     sub(['ramps', 'selectedCity'], updateCityControls);
     sub(['ramps', 'outlook', 'selectedCity', 'selectedStatus', 'stale'], updateFiltersAndGrid);
     sub(['ramps', 'tide', 'outlook', 'selectedCity', 'stale', 'dataAgeMs'], updateVerdict);
-    sub(['tide', 'weather'], updateStats);
-    sub(['tide', 'now'], updateTideSection);
+    sub(['tide', 'weather', 'outlook', 'now'], updateStats);
+    sub(['tide', 'chart', 'now'], updateTideSection);
     sub(['weather'], updateForecast);
     sub(['weekend'], updateWeekend);
-    sub(['outlook'], updateSurfLine);
+    const resize = new ResizeObserver(() => { if (root) updateTideSection(store.state); });
+    resize.observe($('#wave-chart'));
+    unsubs.push(() => resize.disconnect());
     sub(['activity'], updateChanges);
     sub(['config', 'cameras', 'selectedCameraId'], updateCam);
     sub(['verifiedAt', 'stale', 'dataAgeMs', 'config'], updateChrome);
 
     const s = store.state;
     updateClock(s); updateCityControls(s); updateFiltersAndGrid(s); updateVerdict(s);
-    updateStats(s); updateTideSection(s); updateForecast(s); updateWeekend(s); updateSurfLine(s); updateChanges(s);
+    updateStats(s); updateTideSection(s); updateForecast(s); updateWeekend(s); updateChanges(s);
     updateCam(s); updateChrome(s);
   }
 
@@ -216,6 +221,7 @@ export function createBoardView(store) {
     unmountCam();
     cardEls.clear();
     Object.keys(prints).forEach((k) => delete prints[k]);
+    root.classList.remove('horizon');
     root = null;
   }
 
@@ -229,23 +235,84 @@ export function createBoardView(store) {
       if (btn) store.set({ selectedStatus: btn.dataset.status });
     });
 
-    $('#citytabs').addEventListener('click', (e) => {
-      const tab = e.target.closest('.citytab');
-      if (tab) store.set({ selectedCity: tab.dataset.city });
+    $('#city-select').addEventListener('change', e => {
+      store.set({ selectedCity: e.target.value, selectedStatus: 'all' });
+    });
+    $('#summary').addEventListener('click', () => {
+      store.set({ selectedStatus: 'all' });
+      $('#access').scrollIntoView();
     });
 
+    for (const today of root.querySelectorAll('a[href="#today"]')) {
+      today.addEventListener('click', event => {
+        event.preventDefault();
+        document.documentElement.scrollTop = 0;
+      });
+    }
+    const links = [...root.querySelectorAll('.board-nav a')];
+    const updateNavigation = () => {
+      const position = $('#outlook').getBoundingClientRect().top <= 85 ? '#outlook'
+        : $('#access').getBoundingClientRect().top <= 85 ? '#access' : '#today';
+      for (const link of links) {
+        if (link.hash === position) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    document.addEventListener('scroll', updateNavigation, { passive: true });
+    unsubs.push(() => document.removeEventListener('scroll', updateNavigation));
+    updateNavigation();
+
+    const video = $('#cam-video');
+    const section = $('#cam-section');
+    const toggle = $('#playback');
+    function playback() {
+      toggle.innerHTML = icon(video.paused ? 'play' : 'stop', 18);
+      toggle.setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
+      if (root && video.isConnected && video.paused && $('#cam-mode').classList.contains('cam-mode--live')) {
+        $('#cam-mode').textContent = 'Paused';
+      }
+    }
+    video.addEventListener('pause', playback);
+    video.addEventListener('playing', playback);
+    toggle.addEventListener('click', () => {
+      if (video.paused) video.play().catch(() => playback());
+      else video.pause();
+    });
+    for (const trigger of root.querySelectorAll('[data-gallery]')) {
+      trigger.addEventListener('click', () => {
+        const open = section.classList.toggle('show-tabs');
+        if (open) section.scrollIntoView({ block: 'nearest' });
+      });
+    }
     $('#cam-tabs').addEventListener('click', (e) => {
       const tab = e.target.closest('.cam-tab');
-      if (tab && !tab.disabled) store.set({ selectedCameraId: tab.dataset.cam });
+      if (tab && !tab.disabled) {
+        store.set({ selectedCameraId: tab.dataset.cam });
+        section.classList.remove('show-tabs');
+      }
     });
-
-    $('#city-select').addEventListener('click', () => {
-      // Cycle through cities on the mobile control.
-      const cities = cityList();
-      if (cities.length < 2) return;
-      const i = cities.indexOf(store.state.selectedCity);
-      store.set({ selectedCity: cities[(i + 1) % cities.length] });
-    });
+    for (const btn of root.querySelectorAll('[data-step]')) {
+      btn.addEventListener('click', () => {
+        const { cameras, selectedCameraId } = store.state;
+        const list = (cameras?.cameras || []).filter(camSelectable);
+        const i = list.indexOf(pickCamera(cameras, selectedCameraId));
+        if (list.length) store.set({ selectedCameraId: list[(i + Number(btn.dataset.step) + list.length) % list.length].id });
+      });
+    }
+    function expand() {
+      const full = section.classList.toggle('expanded');
+      $('#expand-camera').setAttribute('aria-label', full ? 'Close camera' : 'Expand camera');
+      for (const element of root.children) {
+        if (element !== section) element.inert = full;
+      }
+      if (!full) section.scrollIntoView({ block: 'nearest' });
+    }
+    $('#expand-camera').addEventListener('click', expand);
+    const escape = event => {
+      if (event.key === 'Escape' && section.classList.contains('expanded')) expand();
+    };
+    document.addEventListener('keydown', escape);
+    unsubs.push(() => document.removeEventListener('keydown', escape));
   }
 
   function cityList() {
@@ -260,15 +327,17 @@ export function createBoardView(store) {
 
   function updateClock(s) {
     $('#board-clock').textContent = clock(s.now);
-    $('#phase-name').textContent = s.phase || '';
+    $('#sun-mark').innerHTML = brand(document.documentElement.dataset.ground === 'day');
   }
 
   function updateChrome(s) {
+    $('#delay').hidden = !s.stale;
     if (s.stale) {
       const minutes = Math.max(1, Math.round((s.dataAgeMs || 0) / 60_000));
+      $('#delay').textContent = `Ramp updates delayed · Last verified ${minutes}m ago`;
       $('#freshness-text').textContent = `Stale · ${minutes} min`;
     } else {
-      $('#freshness-text').textContent = s.verifiedAt == null ? 'Waiting for data' : 'Live data';
+      $('#freshness-text').textContent = s.verifiedAt == null ? 'Waiting for data' : `Updated ${clock(new Date(s.verifiedAt))}`;
     }
     const station = s.config?.tide_station;
     $('#foot-sources').textContent = `NOAA ${station || ''} · NWS api.weather.gov · Volusia County feed`.replace('  ', ' ');
@@ -280,11 +349,9 @@ export function createBoardView(store) {
     const print = cities.join('|') + '::' + s.selectedCity;
     if (prints.cities !== print) {
       prints.cities = print;
-      $('#citytabs').innerHTML = cities.map((c) => `
-        <button class="citytab" data-city="${escapeHTML(c)}" aria-current="${c === s.selectedCity}">${escapeHTML(titleCase(c))}</button>
-      `).join('');
-      $('#city-select-label').textContent = titleCase(s.selectedCity);
-      $('#city-count').textContent = cities.length;
+      $('#city-select').innerHTML = cities.map(c =>
+        `<option value="${escapeHTML(c)}">${escapeHTML(titleCase(c))}</option>`).join('');
+      $('#city-select').value = s.selectedCity;
     }
   }
 
@@ -292,10 +359,19 @@ export function createBoardView(store) {
     const inCity = cityRamps(s);
     const counts = {
       all: inCity.length,
-      open: inCity.filter((r) => r.status_category === 'open').length,
-      limited: inCity.filter((r) => r.status_category === 'limited').length,
-      closed: inCity.filter((r) => r.status_category === 'closed').length,
+      open: inCity.filter((r) => cardCategory(r, s) === 'open').length,
+      limited: inCity.filter((r) => cardCategory(r, s) === 'limited').length,
+      closed: inCity.filter((r) => cardCategory(r, s) === 'closed').length,
     };
+    const tally = $('#summary .ramp-count');
+    const total = counts.all;
+    const unknown = !total || s.stale;
+    const overnight = !unknown && (overnightOutlook(s) || cityVerdict(s)?.state === 'overnight');
+    const open = overnight ? 0 : counts.open;
+    tally.querySelector('b').textContent = total ? `${unknown ? '—' : open}/${total}` : '—';
+    tally.setAttribute('aria-label', unknown ? 'Open ramp count unavailable' : `${open} of ${total} ramps open`);
+    $('#summary').dataset.signal = unknown || overnight ? 'muted'
+      : open === total ? 'open' : open === 0 ? 'closed' : 'limited';
     for (const btn of root.querySelectorAll('.filter-btn')) {
       btn.querySelector('.count').textContent = counts[btn.dataset.status];
       btn.setAttribute('aria-pressed', String(btn.dataset.status === s.selectedStatus));
@@ -308,23 +384,14 @@ export function createBoardView(store) {
   const cardCategory = (ramp, s) =>
     isOvernightClosed(ramp, s) ? 'closed' : (ramp.status_category || categoryFromStatus(ramp.access_status));
 
-  function cardHTML(ramp, index, s) {
-    const cat = cardCategory(ramp, s);
-    const word = cat === 'closed' && isOvernightClosed(ramp, s) ? 'Closed' : statusWord(ramp.access_status);
+  function cardHTML(ramp, s) {
+    const overnight = isOvernightClosed(ramp, s);
+    const word = overnight ? 'Overnight' : statusWord(ramp.access_status).replace(/^Permit holder only$/i, 'Permit only');
     const name = prettyRampName(ramp.ramp_name);
-    const since = sinceLine(ramp, s);
-    const risk = riskHint(ramp, s);
-    return `
-      <span class="card-index tabular">${String(index + 1).padStart(2, '0')}</span>
-      <div class="card-main">
-        <div class="card-name">${escapeHTML(name)}</div>
-        <div class="card-since-inline">${escapeHTML(since)}</div>
-      </div>
-      <div class="card-bottom">
-        <div class="card-status"><span class="card-mark"></span><span class="card-word">${escapeHTML(word)}</span></div>
-        ${risk ? `<div class="card-risk">${escapeHTML(risk)}</div>` : `<div class="card-since">${escapeHTML(since)}</div>`}
-      </div>
-    `;
+    const note = s.stale ? 'Last known status' : riskHint(ramp, s) || (overnight ? '' : sinceLine(ramp, s));
+    return `<span class="name">${escapeHTML(name)}</span>
+      <span class="state" data-overnight="${overnight}">${escapeHTML(word)}</span>
+      <span class="hint">${escapeHTML(note)}</span>${icon('forward', 15)}`;
   }
 
   /**
@@ -375,25 +442,24 @@ export function createBoardView(store) {
     }
 
     const seen = new Set();
-    list.forEach((ramp, index) => {
+    list.forEach((ramp) => {
       seen.add(ramp.access_id);
       let el = cardEls.get(ramp.access_id);
       const cat = cardCategory(ramp, s);
-      const print = [cat, ramp.access_status, ramp.status_since, index,
-        s.stale, riskHint(ramp, s)].join('|');
+      const print = [cat, ramp.ramp_name, ramp.access_status, ramp.status_since,
+        s.stale, isOvernightClosed(ramp, s), riskHint(ramp, s)].join('|');
 
       if (!el) {
         el = document.createElement('a');
         el.href = `/ramp/${ramp.id}`;
         el.dataset.accessId = ramp.access_id;
-        el.className = `ramp-card is-${cat} is-new`;
-        el.innerHTML = cardHTML(ramp, index, s);
+        el.className = `access-row is-${cat}`;
+        el.innerHTML = cardHTML(ramp, s);
         el.dataset.print = print;
-        el.addEventListener('animationend', () => el.classList.remove('is-new'), { once: true });
         cardEls.set(ramp.access_id, el);
       } else if (el.dataset.print !== print) {
-        el.className = `ramp-card is-${cat}`;
-        el.innerHTML = cardHTML(ramp, index, s);
+        el.className = `access-row is-${cat}`;
+        el.innerHTML = cardHTML(ramp, s);
         el.dataset.print = print;
       }
     });
@@ -429,24 +495,8 @@ export function createBoardView(store) {
   const overnightOutlook = (s) =>
     (s.outlook?.ramps || []).find((r) => r.risk === 'closed_now' && r.reason === 'overnight');
 
-  const isOvernightClosed = (ramp, s) => {
-    const ro = (s.outlook?.ramps || []).find((r) => r.access_id === ramp.access_id);
-    return !!ro && ro.risk === 'closed_now' && ro.reason === 'overnight';
-  };
-
-  /** The bar color for a server verdict stays a client fact: red only when a ramp is shut. */
-  function serverVerdictCategory(state, ramps) {
-    const cats = ramps.map((r) => r.status_category || categoryFromStatus(r.access_status));
-    const anyClosed = cats.includes('closed');
-    const anyLimited = cats.includes('limited');
-    switch (state) {
-      case 'all_open':
-      case 'golden': return 'open';
-      case 'some_closed': return anyClosed ? 'closed' : 'limited';
-      case 'overnight': return 'limited';
-      default: return anyClosed ? 'closed' : anyLimited ? 'limited' : 'open';
-    }
-  }
+  const cityVerdict = (s) =>
+    s.outlook?.cities?.find((c) => (c.city || '').toUpperCase() === s.selectedCity);
 
   /**
    * The verdict: the server's city copy (outlook.cities) rendered verbatim
@@ -459,13 +509,13 @@ export function createBoardView(store) {
     let verdict = null;
     let aside = '';
     if (!s.stale && ramps.length) {
-      const cv = (s.outlook?.cities || []).find((c) => (c.city || '').toUpperCase() === s.selectedCity);
+      const cv = cityVerdict(s);
       const overnight = overnightOutlook(s);
       if (cv) {
         aside = boardAside(cv, ramps, s.outlook.generated_at);
-        verdict = { category: serverVerdictCategory(cv.state, ramps), headline: cv.headline, subline: cv.detail };
+        verdict = { headline: cv.headline, subline: cv.detail };
       } else if (overnight) {
-        verdict = { category: 'limited', headline: 'Driving is done for today', subline: overnight.detail || overnight.headline };
+        verdict = { headline: 'Driving is done for today', subline: overnight.detail || overnight.headline };
       }
     }
     verdict ??= buildVerdict({
@@ -475,69 +525,62 @@ export function createBoardView(store) {
       now: s.now,
       dataAgeMs: s.stale ? s.dataAgeMs : null,
     });
-    const section = $('#verdict');
-    section.dataset.category = verdict.category;
-    $('#verdict-headline').textContent = verdict.headline;
-    $('#verdict-subline').textContent = verdict.subline;
+    $('#summary-city').textContent = titleCase(s.selectedCity);
+    $('#summary').disabled = !ramps.length;
+    $('#verdict-headline').textContent = ramps.length ? verdict.headline : 'Waiting for ramps';
+    $('#verdict-subline').textContent = ramps.length ? verdict.subline : '';
     $('#verdict-aside').textContent = aside;
     $('#verdict-aside').hidden = !aside;
   }
 
   function updateStats(s) {
-    if (s.tide) {
-      $('#stat-tide').textContent = tideIsRising(s.tide) ? 'Rising' : 'Dropping';
-      const next = nextExtreme(s.tide, s.now);
-      $('#stat-tide-detail').textContent = next ? `${next.label} ${clock(next.time)}` : '';
-    }
-    const c = s.weather?.current;
-    if (c || s.tide) {
-      const water = s.tide?.water_temp_avg != null ? `${Math.round(s.tide.water_temp_avg)}°` : '—';
-      const air = c?.temperature_f != null ? `${Math.round(c.temperature_f)}°` : '—';
-      $('#stat-water').textContent = `${water} · ${air}`;
-      $('#stat-water-detail').textContent = c?.description || '';
-    }
-    if (c?.wind_speed) {
-      const speed = parseInt(c.wind_speed, 10);
-      $('#stat-wind').textContent = Number.isNaN(speed) || speed === 0
-        ? 'Calm'
-        : `${c.wind_direction || ''} ${speed}`.trim();
-      $('#stat-wind-detail').textContent = c.wind_gust
-        ? `Gusts ${c.wind_gust}`
-        : (c.humidity != null ? `${c.humidity}% humidity` : '');
+    const report = s.outlook?.surf_report;
+    const surf = s.outlook?.surf;
+    const period = s.weather?.forecast?.[0];
+    const [headline, aside] = splitSurf(report?.line);
+    const end = headline.endsWith('.');
+    $('#surf-title').innerHTML = escapeHTML(end ? headline.slice(0,-1) : headline) + (end ? '<span>.</span>' : '');
+    $('#surf-line').textContent = aside;
+    const observed = Date.parse(report?.observed_at || surf?.observed_at);
+    $('#observation').textContent = Number.isFinite(observed) ? '·  Buoy read at ' + sinceString(new Date(observed), s.now) : '';
+    const readings = [];
+    if (Number.isFinite(surf?.wave_height_ft)) readings.push(surf.wave_height_ft.toFixed(1) + ' <small>ft</small>');
+    if (Number.isFinite(surf?.dominant_period_s)) readings.push(Math.round(surf.dominant_period_s) + ' <small>s</small>');
+    $('#offshore').innerHTML = readings.join(' · ') || '—';
+    const angle = bearing(period?.wind_direction);
+    $('#bearing').innerHTML = angle == null ? icon('wind',38) : windIcon(angle);
+    const wind = [period?.wind_direction, period?.wind_speed?.replace(' to ', '–')].filter(Boolean).join(' ');
+    $('#wind').innerHTML = escapeHTML(wind || '—').replace(/ mph$/, ' <small>mph</small>');
+    $('#water').textContent = s.tide?.water_temp_avg == null ? '—' : Math.round(s.tide.water_temp_avg) + '°';
+    $('#risk strong').textContent = report?.rip_risk || '—';
+    $('#risk').dataset.level = report?.rip_risk?.toLowerCase() || '';
+    const sunset = solarEvents(s.now).sunset;
+    const temp = period ? `<span>${icon(period.is_daytime ? 'sun' : 'moon',24)}
+      <small>${period.is_daytime ? 'High' : 'Low'}</small>${escapeHTML(period.temperature)}°</span>` : '';
+    for (const el of root.querySelectorAll('.temperatures')) {
+      el.innerHTML = temp + (sunset ? `<span>${icon('sunset',24)}<small>Sunset</small>${clock(sunset).replace(' PM','')}</span>` : '');
     }
   }
 
   function updateTideSection(s) {
-    if (!s.tide?.predictions?.length) return;
-    const print = JSON.stringify(s.tide.predictions) + Math.floor(s.now.getTime() / 60_000);
-    if (prints.tide === print) return;
+    const width = $('#wave-chart').clientWidth;
+    const print = JSON.stringify([s.tide?.predictions, s.chart?.high_low, s.chart?.tomorrow_high_low,
+      Math.floor(s.now.getTime() / 60000), width]);
+    if (prints.tide === print || !width) return;
     prints.tide = print;
-
-    const dayStart = easternMidnight(s.now).getTime();
-    const dayEnd = dayStart + 86_400_000;
-    const points = curvePoints(s.tide.predictions, dayStart, dayEnd, 10);
-    $('#tide-chart').innerHTML = renderTideChartSVG({
-      points,
-      nowMs: s.now.getTime(),
-      nowStroke: 'limited',
-    });
-
-    const dir = tideIsRising(s.tide) ? 'Rising' : 'Dropping';
+    $('#wave-chart').innerHTML = horizonChart(s.tide, s.chart, +s.now, width);
+    if (!s.tide?.predictions?.length) return;
     const next = nextExtreme(s.tide, s.now);
+    const dir = (next ? next.type === 'H' : tideIsRising(s.tide)) ? 'Rising' : 'Dropping';
     $('#tide-note').textContent = next ? `${dir} · next ${next.label.toLowerCase()} ${clock(next.time)}` : dir;
-
-    $('#tide-extremes').innerHTML = s.tide.predictions.slice(0, 4).map((p) => {
-      const height = p.height != null
-        ? `${p.height < 0 ? '−' : ''}${Math.abs(p.height).toFixed(1)} ft` : '';
-      return `
-        <div class="tide-extreme">
-          <div class="ex-label">${p.type === 'H' ? 'High' : 'Low'}</div>
-          <div class="ex-time">${clock(new Date(p.time))}</div>
-          <div class="ex-height">${height}</div>
-        </div>
-      `;
-    }).join('');
+    $('#tide-extremes').innerHTML = s.tide.predictions.slice(0, 4).map(p => `
+      <div class="tide-extreme">
+        <div class="ex-label">${p.type === 'H' ? 'High' : 'Low'}</div>
+        <div class="ex-time">${clock(new Date(p.time))}</div>
+        <div class="ex-height">${p.height == null ? '' : p.height.toFixed(1) + ' ft'}</div>
+      </div>`).join('');
   }
+
 
   function updateForecast(s) {
     const forecast = s.weather?.forecast;
@@ -555,33 +598,9 @@ export function createBoardView(store) {
     `).join('');
   }
 
-  // The section hosts two independent server reads: the weekend outlook and
-  // the surf line. It renders when either exists, and each half hides alone.
-  function updateOutlookSectionVisibility(s) {
-    const hasWeekend = !!s.weekend?.days?.length;
-    const hasSurf = !!s.outlook?.surf_report?.line;
-    $('#weekend-section').hidden = !hasWeekend && !hasSurf;
-    $('#weekend-main').hidden = !hasWeekend;
-    $('#weekend-surf').hidden = !hasSurf;
-  }
-
-  function updateSurfLine(s) {
-    updateOutlookSectionVisibility(s);
-    const report = s.outlook?.surf_report;
-    const line = report?.line || '';
-    const note = [
-      report?.height_label,
-      report?.rip_risk && `rip risk ${report.rip_risk.toLowerCase()}`,
-    ].filter(Boolean).join(' · ');
-    if (prints.surfLine === line + note) return;
-    prints.surfLine = line + note;
-    $('#surf-line').textContent = line;
-    $('#surf-note').textContent = note;
-  }
-
   function updateWeekend(s) {
-    updateOutlookSectionVisibility(s);
     const wk = s.weekend;
+    $('#weekend-section').hidden = !wk?.days?.length;
     if (!wk?.days?.length) return;
     const print = wk.generated_at + ':' + wk.days.map((d) => d.date + d.verdict).join('|');
     if (prints.weekend === print) return;
@@ -643,7 +662,13 @@ export function createBoardView(store) {
     const source = camSource(camera, s.config?.video_stream_url);
     const section = $('#cam-section');
     const scenario = new URLSearchParams(location.search).get('scenario');
-    if (!source.url && !source.stillUrl && scenario !== 'camoff') {
+    const available = !!(source.url || source.stillUrl || scenario === 'camoff');
+    for (const btn of root.querySelectorAll('[data-gallery], [data-step]')) {
+      btn.disabled = !available || (s.cameras?.cameras?.length || 0) < 2;
+    }
+    $('#playback').hidden = !source.url || scenario === 'camoff';
+    if (!available) {
+      if (section.classList.contains('expanded')) $('#expand-camera').click();
       section.setAttribute('hidden', '');
       return;
     }

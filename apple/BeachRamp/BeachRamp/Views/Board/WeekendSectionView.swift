@@ -9,11 +9,10 @@ import BeachStatus
 /// accent, which on this board means a closure.
 struct WeekendSectionView: View {
     let weekend: WeekendOutlook?
-    @Environment(\.ground) private var ground
 
     var body: some View {
         if let weekend, !weekend.days.isEmpty {
-            let t = ground.tokens
+            let t = TokenSet.night
             VStack(alignment: .leading, spacing: 10) {
                 Text("When should I go?".uppercased())
                     .font(.archivo(10, weight: .bold))
@@ -56,10 +55,9 @@ struct WeekendSectionView: View {
 struct WeekendDayRow: View {
     let day: WeekendDay
     var isToday = false
-    @Environment(\.ground) private var ground
 
     var body: some View {
-        let t = ground.tokens
+        let t = TokenSet.night
         HStack(alignment: .top, spacing: 12) {
             Rectangle()
                 .fill(day.isWeekend ? t.ink : .clear)
@@ -115,20 +113,13 @@ struct WeekendDayRow: View {
     }
 
     private var pillColors: (Color, Color) {
-        let isDay = ground.isDay
+        let background = Color(red: 0.03, green: 0.1, blue: 0.13)
         switch day.verdict {
-        case "great":
-            return (StatusField.field(for: .open, isDay: isDay).mark, isDay ? .white : Color(red: 0x04 / 255, green: 0x18 / 255, blue: 0x22 / 255))
-        case "good":
-            return (StatusField.field(for: .open, isDay: isDay).mark.opacity(0.75), isDay ? .white : Color(red: 0x04 / 255, green: 0x18 / 255, blue: 0x22 / 255))
-        case "mixed":
-            let f = StatusField.field(for: .limited, isDay: isDay)
-            return (f.fill, f.text)
-        case "tough":
-            let f = StatusField.field(for: .closed, isDay: isDay)
-            return (f.fill, f.text)
-        default:
-            return (ground.tokens.ink2, isDay ? .white : Color(red: 0x04 / 255, green: 0x18 / 255, blue: 0x22 / 255))
+        case "great": return (HorizonInk.open, background)
+        case "good": return (HorizonInk.aqua, background)
+        case "mixed": return (HorizonInk.gold, background)
+        case "tough": return (HorizonInk.coral, background)
+        default: return (HorizonInk.dim, background)
         }
     }
 

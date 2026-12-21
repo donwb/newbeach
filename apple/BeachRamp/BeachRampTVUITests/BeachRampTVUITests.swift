@@ -37,26 +37,25 @@ final class BeachRampTVUITests: XCTestCase {
     private var focusedID: String { focusedButton.identifier }
 
     @MainActor
-    func testFramingTogglePersistsWithoutChangingCamera() throws {
+    func testSelectKeepsWideCameraThroughRamps() throws {
         let camera = focusedID
-        let before = focusedButton.label
+        let count = app.descendants(matching: .any)["horizon.openCount"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 8))
+        XCTAssertGreaterThan(count.frame.midX, app.frame.width * 0.85)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Beach status"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(focusedButton.label.contains("Wide"))
         remote.press(.select)
-        let changed = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label != %@", camera, before)).firstMatch
-        XCTAssertTrue(changed.waitForExistence(timeout: 4))
-        let newLabel = focusedButton.label
         XCTAssertEqual(focusedID, camera)
+        XCTAssertTrue(focusedButton.label.contains("Wide"))
         remote.press(.down)
         XCTAssertTrue(app.buttons["rampsHeader"].waitForExistence(timeout: 4))
         remote.press(.up)
-        XCTAssertTrue(changed.waitForExistence(timeout: 4))
-        XCTAssertEqual(focusedButton.label, newLabel)
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(changed.waitForExistence(timeout: 20))
-        XCTAssertEqual(focusedButton.label, newLabel)
-        remote.press(.select)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", camera, before))
-            .firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(focusedElement(withPrefix: "camStrip.").waitForExistence(timeout: 4))
+        XCTAssertEqual(focusedID, camera)
+        XCTAssertTrue(focusedButton.label.contains("Wide"))
     }
 
     @MainActor

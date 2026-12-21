@@ -62,7 +62,7 @@ func (o observation) valid() bool {
 	return len(labels.Size) <= 40 && len(labels.Surface) <= 40 && len(labels.Organization) <= 40 && len(labels.Rides) <= 40
 }
 
-// Register exposes no bulk listing, media or user-controlled queries.
+// Register never lists identifiers, transcripts or media.
 // Dedicated single-owner credential. An absent key leaves no routes.
 func Register(e *echo.Echo, pool *pgxpool.Pool, key string) {
 	if len(key) < 32 {
@@ -81,6 +81,29 @@ func Register(e *echo.Echo, pool *pgxpool.Pool, key string) {
 		}
 	})
 	g.GET("/check", func(c echo.Context) error { return c.String(http.StatusOK, "field-reports-v1") })
+	// A bounded, replace-on-sync view for the Studio. The phone API has
+	// no way to notify the video receiver of a voice-only observation.
+	// Do not expose report IDs, free text or arbitrary JSON fields here.
+	g.GET("/labels", func(c echo.Context) error {
+		ctx, cancel := context.WithTimeout(c.Request().Context(), 5*time.Second)
+		defer cancel()
+		var data []byte
+		err := pool.QueryRow(ctx, `SELECT jsonb_build_object(
+ 'limited',count(*)>1000,
+ 'reports',COALESCE(jsonb_agg(jsonb_build_object(
+   'report',jsonb_build_object(
+     'source',o->'source','spot',o->'spot','observedAt',o->'observedAt',
+     'revision',o->'revision','confirmed',o->'confirmed','labels',o->'labels'),
+   'evidence',jsonb_build_object('issuedAt',e->'issuedAt','line',e->'line',
+     'modelVersion',e->'modelVersion','surface',e->'surface','baselineLine',e->'baselineLine')
+ ) ORDER BY n) FILTER (WHERE n<=1000),'[]'::jsonb))
+ FROM (SELECT observation AS o,evidence AS e,
+       row_number() OVER (ORDER BY observed_at DESC,id) AS n
+       FROM field_reports WHERE deleted_at IS NULL
+       AND observation->>'source' IN ('note','siri')
+       ORDER BY observed_at DESC,id LIMIT 1001) recent`).Scan(&data)
+		return reply(c, data, err, http.StatusNotFound)
+	})
 	g.PUT("/:id", func(c echo.Context) error {
 		r := c.Request()
 		var o observation
@@ -141,7 +164,8 @@ func save(ctx context.Context, pool *pgxpool.Pool, id string, o observation) ([]
  INSERT INTO field_reports AS f(id,observed_at,received_at,revision,observation,call_id,evidence)
  SELECT $1,$2,now(),$3,$4::jsonb,p.id,
    jsonb_strip_nulls(jsonb_build_object('line',p.report->>'line','issuedAt',p.issued_at,
-    'station',p.station_id,'waveFt',p.inputs->'wave'->'wvht_ft','periodS',p.inputs->'wave'->'dpd_s',
+    'modelVersion',p.model_version,'surface',p.report->>'surface',
+    'baselineLine',p.inputs->'baseline'->>'line','station',p.station_id,'waveFt',p.inputs->'wave'->'wvht_ft','periodS',p.inputs->'wave'->'dpd_s',
     'windMph',s.wind_speed_mph,'windDir',s.wind_dir,'gustMph',s.wind_gust_mph,
     'snapshotAt',s.recorded_at,'tideFt',s.tide_predicted_ft,'peakAt',s.next_peak_at,'peakFt',s.next_peak_ft,
     'snapshotWaveFt',s.wave_height_ft,'snapshotPeriodS',s.dominant_period_s))

@@ -1,143 +1,112 @@
 import SwiftUI
 import BeachStatus
 
-/// The full-width status field band: mark, status word, since line, and the
-/// forward-looking line — the reason the detail screen exists. The line is
-/// the server outlook when available (the learned prediction, rendered
-/// verbatim), else the client-side projection, else nothing — never a
-/// placeholder.
-struct DetailStatusBand: View {
-    let ramp: Ramp
-    let projection: ClosureProjection?
-    /// Server outlook line; wins over `projection` when set.
-    var outlookLine: String? = nil
-    /// Beach-wide surf line, rendered verbatim; nil when the server has
-    /// nothing worth saying.
-    var surfLine: String? = nil
-    /// 20 on iPhone, 28 in the iPad sheet.
-    var statusSize: CGFloat = 20
-    @Environment(\.ground) private var ground
-
-    private var field: StatusField {
-        StatusField.field(for: ramp.category, isDay: ground.isDay)
-    }
-
-    private var statusWord: String {
-        switch ramp.category {
-        case .open: "Open"
-        case .limited: "Limited"
-        case .closed: "Closed"
-        }
-    }
+struct DetailLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 12) {
-                Rectangle()
-                    .fill(field.mark)
-                    .frame(width: 12, height: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(statusWord)
-                        .font(.archivo(statusSize, weight: .extraBold))
-                        .foregroundStyle(field.text)
-                    if let since = ramp.statusSince {
-                        Text("since \(SinceFormatter.string(from: since))")
-                            .font(.archivo(12))
-                            .foregroundStyle(field.text2)
-                    }
-                }
-            }
-            if let line = outlookLine ?? projection?.line {
-                Text(line)
-                    .font(.archivo(14, weight: .semiBold))
-                    .foregroundStyle(field.text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let surfLine {
-                Text(surfLine)
-                    .font(.archivo(12))
-                    .italic()
-                    .foregroundStyle(field.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 16)
-        .background(field.fill)
-        .overlay(Rectangle().strokeBorder(field.border, lineWidth: 2))
-        .accessibilityElement(children: .combine)
+        Text(text.uppercased()).font(.archivo(11, weight: .bold)).tracking(1.35)
+            .foregroundStyle(HorizonInk.gold)
     }
 }
 
-/// Today's status band: midnight to midnight, one segment per state weighted
-/// by duration, with an overhanging ink now-marker.
-struct TodayStatusBandView: View {
-    let intervals: RampIntervals?
-    @Environment(\.ground) private var ground
+struct DetailStatusBand: View {
+    let model: BeachViewModel
+    let ramp: Ramp
+    let wide: Bool
 
     var body: some View {
-        let t = ground.tokens
+        let overnight = model.isOvernightClosed(ramp)
+        let color = model.isStale || overnight ? HorizonInk.dim : HorizonInk.status(ramp.category)
+        let kicker = ramp.sortOrder.map { String(format: "Ramp %02d · ", $0) } ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            Text("Today".uppercased())
-                .font(.archivo(10, weight: .bold))
-                .tracking(10 * ArchivoTracking.kicker)
-                .foregroundStyle(t.ink2)
+            DetailLabel(kicker + ramp.cityDisplay)
+            Text(ramp.rampDisplayName)
+                .font(.custom("Georgia", size: wide ? 50 : 39, relativeTo: .largeTitle))
+                .tracking(-1.5).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("detail.name")
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 9, height: 9)
+                Text(overnight ? "Closed overnight" : ramp.statusLabel)
+                    .foregroundStyle(color).font(.archivo(19, weight: .semiBold))
+                if !overnight, !model.isStale, let since = ramp.statusSince {
+                    Text("since \(SinceFormatter.string(from: since))")
+                        .font(.archivo(14)).foregroundStyle(HorizonInk.dim)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if model.isStale {
+                Label("Last known status · Ramp updates delayed", systemImage: "clock")
+                    .foregroundStyle(HorizonInk.gold).font(.archivo(15, weight: .semiBold))
+            } else if let line = model.outlookLine(for: ramp), !line.isEmpty {
+                Text(line).font(.archivo(16)).fixedSize(horizontal: false, vertical: true)
+            }
+            if let surf = model.outlook?.surfReport?.line, !surf.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Image(systemName: "water.waves").foregroundStyle(HorizonInk.aqua).accessibilityLabel("Surf")
+                    Text(surf).font(.archivo(14)).foregroundStyle(HorizonInk.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
 
-            if segments.isEmpty {
-                Text("No status history yet today.")
-                    .font(.archivo(12))
-                    .foregroundStyle(t.ink2)
+struct TodayStatusBandView: View {
+    let intervals: RampIntervals?
+    let now: Date
+    let loading: Bool
+
+    private var day: DateInterval {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = SinceFormatter.eastern
+        return calendar.dateInterval(of: .day, for: now)!
+    }
+
+    var body: some View {
+        let history = segments
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                DetailLabel("Today")
+                Spacer()
+                Text("Now · \(SinceFormatter.clock(now))").font(.archivo(12)).foregroundStyle(HorizonInk.dim)
+            }
+            if intervals == nil {
+                Text(loading ? "Loading history…" : "History unavailable.")
+                    .font(.archivo(13)).foregroundStyle(HorizonInk.dim)
+            } else if history.isEmpty {
+                Text("No status history yet today.").font(.archivo(13)).foregroundStyle(HorizonInk.dim)
             } else {
                 GeometryReader { geo in
                     let width = geo.size.width
                     ZStack(alignment: .topLeading) {
-                        HStack(spacing: 2) {
-                            ForEach(segments.indices, id: \.self) { i in
-                                let seg = segments[i]
-                                let field = StatusField.field(for: seg.category, isDay: ground.isDay)
-                                Rectangle()
-                                    // Open reads as the green mark here, not the
-                                    // white card fill — on a timeline the band
-                                    // is a chart, and white reads as "nothing".
-                                    .fill(seg.category == .open ? field.mark : field.fill)
-                                    .frame(width: max(seg.fraction * (width - CGFloat(segments.count - 1) * 2), 2))
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(HorizonInk.rule)
+                            ForEach(history.indices, id: \.self) { i in
+                                let seg = history[i]
+                                Rectangle().fill(HorizonInk.status(seg.category))
+                                    .frame(width: max(1, seg.fraction * width - 1))
+                                    .offset(x: seg.startFraction * width)
                             }
                         }
-                        .frame(height: 18)
-                        .padding(.top, 9)
-                        // Now-marker, 3px, overhanging 9pt top and bottom.
-                        Rectangle()
-                            .fill(t.ink)
-                            .frame(width: 3, height: 36)
-                            .offset(x: nowFraction * width - 1.5)
-                    }
-                }
-                .frame(height: 36)
-
-                // Start time + label pinned under each segment's start — the
-                // label positions ARE the timeline; evenly spread they lie.
-                // Tight clusters (turtle sweep → open) nudge right just enough
-                // to stay legible without losing chronology.
-                GeometryReader { geo in
-                    let width = geo.size.width
-                    let placed = labelPositions(width: width)
-                    ForEach(placed, id: \.index) { item in
-                        let seg = segments[item.index]
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(SinceFormatter.clock(seg.start))
-                                .font(.archivo(12, weight: .extraBold))
-                                .monospacedDigit()
-                                .foregroundStyle(t.ink)
-                            Text(seg.label)
-                                .font(.archivo(10))
-                                .foregroundStyle(t.ink2)
+                        .frame(height: 9).clipShape(Capsule()).padding(.top, 6)
+                        Capsule().fill(HorizonInk.cream).frame(width: 2, height: 21)
+                            .offset(x: nowFraction * width - 1)
+                        ForEach(labelPositions(history, width: width), id: \.index) { item in
+                            let seg = history[item.index]
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(SinceFormatter.clock(seg.start))
+                                    .font(.archivo(12, weight: .semiBold)).monospacedDigit()
+                                Text(seg.label).font(.archivo(11)).foregroundStyle(HorizonInk.dim)
+                            }
+                            .frame(width: Self.labelWidth, alignment: .leading)
+                            .offset(x: item.x, y: 25)
                         }
-                        .frame(width: Self.labelWidth, alignment: .leading)
-                        .offset(x: item.x)
                     }
                 }
-                .frame(height: 30)
+                .frame(height: 56)
             }
         }
         .accessibilityElement(children: .combine)
@@ -152,13 +121,13 @@ struct TodayStatusBandView: View {
         let startFraction: CGFloat
     }
 
-    private static let labelWidth: CGFloat = 62
+    private static let labelWidth: CGFloat = 76
 
     /// Every segment keeps its label at (or as near as fits to) its true
     /// start position: greedy left-to-right, each label pushed right past the
     /// previous one when starts cluster, trailing labels dropped only when
     /// the row is genuinely out of room.
-    private func labelPositions(width: CGFloat) -> [(index: Int, x: CGFloat)] {
+    private func labelPositions(_ segments: [Segment], width: CGFloat) -> [(index: Int, x: CGFloat)] {
         var placed: [(index: Int, x: CGFloat)] = []
         var nextFree: CGFloat = 0
         for (i, seg) in segments.enumerated() {
@@ -176,18 +145,16 @@ struct TodayStatusBandView: View {
     /// the day stays empty in the math below by scaling to the full day).
     private var segments: [Segment] {
         guard let intervals else { return [] }
-        let cal = Calendar.current
-        let dayStart = cal.startOfDay(for: Date())
-        let dayLength: TimeInterval = 24 * 3600
+        let dayStart = day.start
+        let dayLength = day.duration
         var result: [Segment] = []
         for interval in intervals.intervals {
             let start = max(interval.start, dayStart)
-            let end = min(interval.end, dayStart.addingTimeInterval(dayLength))
+            let end = min(interval.end, now)
             guard end > start else { continue }
             result.append(Segment(
                 category: interval.statusCategory,
-                label: interval.statusCategory == .open ? "Open"
-                    : interval.statusCategory == .limited ? "Limited" : "Closed",
+                label: interval.statusCategory.label(for: interval.status),
                 start: start,
                 fraction: CGFloat(end.timeIntervalSince(start) / dayLength),
                 startFraction: CGFloat(start.timeIntervalSince(dayStart) / dayLength)
@@ -197,38 +164,36 @@ struct TodayStatusBandView: View {
     }
 
     private var nowFraction: CGFloat {
-        let dayStart = Calendar.current.startOfDay(for: Date())
-        return CGFloat(min(Date().timeIntervalSince(dayStart) / (24 * 3600), 1))
+        return CGFloat(min(now.timeIntervalSince(day.start) / day.duration, 1))
     }
 }
 
-/// The ramp's facts — Address, Driving hours, Closes above, Nearest cam —
+/// The ramp's facts — Address, Driving hours, Closes above, Selected cam —
 /// showing only the ones that have a value: empty cells are noise, and the
 /// curated metadata (address, closure height) is filled in ramp by ramp.
 /// Driving hours fall back to the server's day schedule when the ramp has
 /// no curated hours of its own.
 struct FactsGrid: View {
     let ramp: Ramp
-    let nearestCam: String?
+    let selectedCam: String?
     /// The day's driving frame from the outlook schedule ("~8am–6:30pm").
     var scheduleHours: String? = nil
     /// 2 on iPhone; 4 across in the iPad sheet.
     var columns: Int = 2
-    @Environment(\.ground) private var ground
 
     private var facts: [(label: String, value: String)] {
         var list: [(String, String)] = []
         if let address = ramp.address, !address.isEmpty { list.append(("Address", address)) }
         if let hours = ramp.drivingHours ?? scheduleHours, !hours.isEmpty { list.append(("Driving hours", hours)) }
         if let ft = ramp.closureHeightFt { list.append(("Closes above", String(format: "%.1f ft tide", ft))) }
-        if let nearestCam, !nearestCam.isEmpty { list.append(("Nearest cam", nearestCam)) }
+        if let selectedCam, !selectedCam.isEmpty { list.append(("Selected cam", selectedCam)) }
         return list.map { (label: $0.0, value: $0.1) }
     }
 
     var body: some View {
         let rows = stride(from: 0, to: facts.count, by: columns).map { Array(facts[$0..<min($0 + columns, facts.count)]) }
         if !rows.isEmpty {
-            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 18) {
+            Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 18) {
                 ForEach(rows.indices, id: \.self) { r in
                     GridRow {
                         ForEach(rows[r].indices, id: \.self) { i in
@@ -241,16 +206,15 @@ struct FactsGrid: View {
     }
 
     private func fact(_ label: String, _ value: String?) -> some View {
-        let t = ground.tokens
-        return VStack(alignment: .leading, spacing: 5) {
-            Rectangle().fill(t.rule).frame(height: 2)
+        VStack(alignment: .leading, spacing: 5) {
+            HorizonRule()
             Text(label.uppercased())
                 .font(.archivo(10, weight: .bold))
                 .tracking(10 * ArchivoTracking.kicker)
-                .foregroundStyle(t.ink2)
+                .foregroundStyle(HorizonInk.dim)
             Text(value ?? "—")
-                .font(.archivo(15, weight: .extraBold))
-                .foregroundStyle(t.ink)
+                .font(.archivo(15, weight: .semiBold))
+                .foregroundStyle(HorizonInk.cream)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

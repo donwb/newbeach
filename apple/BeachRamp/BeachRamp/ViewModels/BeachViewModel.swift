@@ -68,15 +68,19 @@ final class BeachViewModel {
         ramps.filter { selectedCity == nil || $0.cityDisplay == selectedCity }.boardOrdered()
     }
 
+    func boardCategory(_ ramp: Ramp) -> StatusCategory {
+        isOvernightClosed(ramp) ? .closed : ramp.category
+    }
+
     /// Ramps filtered by current city and status, in board order.
     var filteredRamps: [Ramp] {
-        cityRamps.filter { selectedStatus == nil || $0.category == selectedStatus }
+        cityRamps.filter { selectedStatus == nil || boardCategory($0) == selectedStatus }
     }
 
     /// Counts per status category, scoped to the selected city.
-    var openCount: Int { cityRamps.filter { $0.category == .open }.count }
-    var limitedCount: Int { cityRamps.filter { $0.category == .limited }.count }
-    var closedCount: Int { cityRamps.filter { $0.category == .closed }.count }
+    var openCount: Int { cityRamps.filter { boardCategory($0) == .open }.count }
+    var limitedCount: Int { cityRamps.filter { boardCategory($0) == .limited }.count }
+    var closedCount: Int { cityRamps.filter { boardCategory($0) == .closed }.count }
 
     func dataAge(now: Date = Date()) -> TimeInterval? {
         if Self.simulateStale { return 45 * 60 }
@@ -151,7 +155,7 @@ final class BeachViewModel {
     /// overnight, whatever the county feed says — a row that says Open next
     /// to "opens around 8am" contradicts itself.
     func isOvernightClosed(_ ramp: Ramp) -> Bool {
-        guard let entry = outlook?.ramp(for: ramp.accessID) else { return false }
+        guard !isStale, let entry = outlook?.ramp(for: ramp.accessID) else { return false }
         return entry.risk == "closed_now" && entry.reason == "overnight"
     }
 

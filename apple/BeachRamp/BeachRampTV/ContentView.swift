@@ -8,8 +8,7 @@
 import SwiftUI
 import BeachStatus
 
-/// A single player stays mounted while the remote changes the framing or
-/// swaps conditions for ramp access, the forecast, or Ask.
+/// Keep one panorama mounted across all remote navigation.
 struct ContentView: View {
     @State private var viewModel = TVViewModel()
     @FocusState private var focus: RootFocus?
@@ -22,18 +21,13 @@ struct ContentView: View {
     @State private var rampPage = 0
     @State private var showingChannels = false
     @State private var channelDismissal: Task<Void, Never>?
-    @AppStorage("tv.cameraFraming") private var framing: TVMetrics.Framing = .wide
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var horizon: HorizonPalette { HorizonPalette(altitude: sunAltitude) }
 
-    private var displayFraming: TVMetrics.Framing {
-        activeSurface == nil ? framing : .wide
-    }
-
-    /// Bumped when the verdict headline changes in place — the bar flashes
+    /// Bumped when the verdict headline changes in place — the ramp icon flashes
     /// once. A status change never opens a surface or steals focus.
     @State private var verdictFlashToken = 0
     /// Last remote interaction we can observe — drives the 10-minute idle
-    /// reset back to the same camera and framing.
+    /// reset back to the same camera.
     @State private var lastRemoteActivity = Date()
     @State private var currentTime = ""
     /// The board clock, refreshed by tick() — passed down wherever a view
@@ -111,6 +105,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             sky.gradient
+                .animation(.easeInOut(duration: 2), value: sunAltitude)
                 .ignoresSafeArea()
 
             if viewModel.isLoading && viewModel.ramps.isEmpty {
@@ -122,7 +117,6 @@ struct ContentView: View {
             }
         }
         .environment(\.skyPalette, sky)
-        .animation(.easeInOut(duration: 2.0), value: sunAltitude)
         .onExitCommand(perform: menuAction)
         .task {
             await viewModel.loadAll()
@@ -155,7 +149,7 @@ struct ContentView: View {
             HeaderBand(
                 camera: viewModel.selectedCamera,
                 mode: CamMode.of(viewModel.selectedCamera, stillDead: viewModel.camStill.isDark),
-                framing: framing,
+                palette: horizon,
                 weatherCells: weatherCells,
                 time: currentTime,
                 staleMinutes: staleMinutes,
@@ -163,13 +157,13 @@ struct ContentView: View {
                 cameraEnabled: panel == .surf && activeSurface == nil,
                 surfaceOpen: activeSurface != nil,
                 focus: $focus,
-                onToggle: toggleFraming,
+                onShowCameras: showCameras,
                 onMove: moveCamera,
                 onOpenOutlook: { openSurface(.outlook) },
                 onOpenAsk: { openSurface(.chat(focusedRamp)) },
                 onReturn: returnToSurf
             )
-            .background(TVSky.headerVeil)
+            .background(horizon.header.animation(.easeInOut(duration: 2), value: sunAltitude))
             .overlay {
                 if showingChannels && panel == .surf {
                     CamStrip(cameras: viewModel.cameras, selectedID: viewModel.selectedCamera?.id,
@@ -178,7 +172,6 @@ struct ContentView: View {
             }
 
             PictureBand(
-                framing: displayFraming,
                 streamURL: viewModel.videoStreamURL,
                 rebuildToken: viewModel.videoStreamGeneration,
                 isPlaying: $viewModel.isVideoPlaying,
@@ -189,13 +182,17 @@ struct ContentView: View {
             )
 
             bottomArea
-                .background(TVSky.ledgerVeil)
+                .background {
+                    if activeSurface != nil || panel == .ramps {
+                        TVSky.ledgerVeil
+                    } else {
+                        horizon.base.animation(.easeInOut(duration: 2), value: sunAltitude)
+                    }
+                }
         }
         .ignoresSafeArea()
     }
 
-    /// Detailed surfaces need the full lower area. Only the temporary
-    /// framing changes while one is open. The stored preference is untouched.
     @ViewBuilder private var bottomArea: some View {
         switch activeSurface {
         case .outlook:
@@ -224,7 +221,7 @@ struct ContentView: View {
             if panel == .ramps {
                 RampsBox(
                     city: viewModel.currentCity, rows: rampRows, verdict: verdictModel,
-                    zoom: framing == .zoom, page: $rampPage, focus: $focus,
+                    page: $rampPage, focus: $focus,
                     onCycleCity: cycleCity,
                     onSelect: { row in
                         if let ramp = viewModel.sortedLedgerRamps.first(where: { $0.accessID == row.id }) {
@@ -235,19 +232,31 @@ struct ContentView: View {
                 )
             } else {
                 LedgerView(
-                    framing: framing, verdict: verdictModel, flashToken: verdictFlashToken,
+                    palette: horizon, verdict: verdictModel, flashToken: verdictFlashToken,
                     tideChart: viewModel.tideChart, tide: viewModel.tideInfo, now: boardNow,
-                    city: viewModel.currentCity, surf: surfBox, closure: closureSummary
+                    city: rampCityLabel, surf: surfBox, closure: closureSummary,
+                    overnight: overnight,
+                    count: HorizonRampCount(open: viewModel.openCount, total: viewModel.displayedRamps.count,
+                                            stale: viewModel.isStale, overnight: overnight)
                 )
             }
         }
     }
 
-    private func toggleFraming() {
+    // Camera and ramp city can be selected independently. Only suppress
+    // the city name when it is already unambiguous in the header.
+    private var rampCityLabel: String? {
+        let city = viewModel.currentCity
+        return viewModel.selectedCamera?.name.caseInsensitiveCompare(city) == .orderedSame ? nil : city
+    }
+
+    private func showCameras() {
         noteActivity()
-        showingChannels = false
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) {
-            framing = framing.next
+        channelDismissal?.cancel()
+        showingChannels = true
+        channelDismissal = Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(2.6)) } catch { return }
+            withAnimation(.easeOut(duration: 0.16)) { showingChannels = false }
         }
     }
 
@@ -261,12 +270,7 @@ struct ContentView: View {
             guard let index = cameras.firstIndex(where: { $0.id == viewModel.selectedCamera?.id }) else { return }
             let offset = direction == .right ? 1 : -1
             viewModel.selectCamera(cameras[(index + offset + cameras.count) % cameras.count].id)
-            channelDismissal?.cancel()
-            showingChannels = true
-            channelDismissal = Task { @MainActor in
-                do { try await Task.sleep(for: .seconds(2.6)) } catch { return }
-                withAnimation(.easeOut(duration: 0.16)) { showingChannels = false }
-            }
+            showCameras()
         case .up:
             panel = .tools
             DispatchQueue.main.async { focus = .outlookButton }
@@ -349,6 +353,10 @@ struct ContentView: View {
         rampRows.dropFirst(rampPage * RampsBox.pageSize).prefix(RampsBox.pageSize).map(\.id)
     }
 
+    private var overnight: Bool {
+        !viewModel.isStale && (viewModel.isOvernight || viewModel.currentCityVerdict?.state == "overnight")
+    }
+
     private var closureSummary: String? {
         guard !viewModel.isStale, !viewModel.isOvernight, viewModel.closedCount == 1,
               viewModel.currentCityVerdict?.state != "overnight",
@@ -378,36 +386,23 @@ struct ContentView: View {
 
     /// The verdict: server-built city copy rendered verbatim when the server
     /// provides it and the data is live; VerdictBuilder otherwise (older
-    /// server, stale board — the builder carries the stale voice). The bar
-    /// color stays a client fact: red only when a ramp is actually closed.
+    /// server, stale board — the builder carries the stale voice).
     private var verdictModel: TVVerdictModel {
         if !viewModel.isStale, let cv = viewModel.currentCityVerdict {
             return TVVerdictModel(
                 headline: cv.headline,
                 detail: cv.detail,
-                barColor: barColor(for: cv.state),
                 aside: viewModel.outlook?.boardAside(for: cv, ramps: viewModel.displayedRamps)
             )
         }
         if !viewModel.isStale, let overnight = viewModel.overnightOutlook {
             return TVVerdictModel(
                 headline: "Driving is done for today",
-                detail: overnight.detail ?? overnight.headline,
-                barColor: TVInk.barMuted
+                detail: overnight.detail ?? overnight.headline
             )
         }
         let verdict = viewModel.verdict
-        let bar: Color = viewModel.closedCount > 0 ? TVInk.closed : TVInk.sand
-        return TVVerdictModel(headline: verdict.headline, detail: verdict.subline, barColor: bar)
-    }
-
-    private func barColor(for state: String) -> Color {
-        switch state {
-        case "all_open", "golden": TVInk.sand
-        case "some_closed": viewModel.closedCount > 0 ? TVInk.closed : TVInk.sand
-        case "overnight": TVInk.barMuted
-        default: TVInk.barMuted
-        }
+        return TVVerdictModel(headline: verdict.headline, detail: verdict.subline)
     }
 
     /// The ledger rows: closures on top, Now factual, Next the server's own
@@ -438,15 +433,10 @@ struct ContentView: View {
 
     private var weatherCells: [WeatherCell] {
         let period = viewModel.weather?.forecast.first
-        let wind = [period?.windDirection, period?.windSpeed].compactMap { $0 }
-            .joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: " to ", with: "–")
         let sun = solar.events(on: boardNow, calendar: Self.easternCalendar)
         return [
-            WeatherCell(label: "Water", value: viewModel.tideInfo?.waterTempAvg.map { "\(Int($0.rounded()))°" } ?? "—"),
             WeatherCell(label: period?.isDaytime == false ? "Low" : "High",
                         value: period.map { "\($0.temperature)°" } ?? "—"),
-            WeatherCell(label: "Wind forecast", value: wind.isEmpty ? "—" : wind),
             WeatherCell(label: "Sunset", value: sun.sunset.map { Self.sunClock($0) } ?? "—"),
         ]
     }
@@ -462,18 +452,17 @@ struct ContentView: View {
     private var surfBox: TVSurfBoxModel {
         let context = viewModel.outlook?.surf
         let report = viewModel.outlook?.surfReport
-        var details: [String] = []
-        if let height = context?.waveHeightFt {
-            details.append(String(format: "%.1f ft offshore", height))
-        }
-        if let at = report?.observedAt ?? context?.observedAt {
-            details.append("Buoy read \(agoText(at))")
-        }
+        let wind = viewModel.weather?.forecast.first
+        let observation = report?.observedAt ?? context?.observedAt
         return TVSurfBoxModel(
             line: report?.line ?? "No surf read right now",
             period: context?.dominantPeriodS.map { Int($0.rounded()) },
             risk: report?.ripRisk,
-            detail: details.joined(separator: " · ")
+            buoyAge: observation.map(agoText),
+            height: context?.waveHeightFt,
+            windDirection: wind?.windDirection,
+            windSpeed: wind?.windSpeed,
+            water: viewModel.tideInfo?.waterTempAvg
         )
     }
 
@@ -556,17 +545,16 @@ struct ContentView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = Self.easternZone
-        let weekday = calendar.component(.weekday, from: now)
-        formatter.dateFormat = (weekday == 1 || weekday == 7) ? "EEE h:mm a" : "h:mm a"
+        formatter.dateFormat = "h:mm a"
         currentTime = formatter.string(from: now)
         boardNow = now
 
-        withAnimation(.easeInOut(duration: 2.0)) {
-            sunAltitude = solar.altitude(at: now)
-            sunRising = solar.isRising(at: now)
-        }
+        // Animate only the background gradients. A simultaneous update to the
+        // stale warning, clock or tide captions must remain legible throughout.
+        sunAltitude = solar.altitude(at: now)
+        sunRising = solar.isRising(at: now)
 
-        // Leave the channel and framing alone when returning to the idle board.
+        // Leave the channel alone when returning to the idle board.
         if Date().timeIntervalSince(lastRemoteActivity) > idleWindow,
            activeSurface != nil || panel != .surf {
             activeSurface = nil

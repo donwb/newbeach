@@ -8,11 +8,11 @@
  */
 
 import { createStore } from './js/store.js';
-import { loadAll, rampSnapshot } from './js/api.js';
+import { loadAll, loadTideChart, rampSnapshot } from './js/api.js';
 import { startGroundEngine } from './js/sky.js';
 import { createRouter } from './js/router.js';
-import { createBoardView } from './js/views/board.js';
-import { createDetailView } from './js/views/detail.js';
+import { createBoardView } from './js/views/board.js?v=42';
+import { createDetailView } from './js/views/detail.js?v=41';
 import { createStatView } from './js/views/stat.js';
 import { STALE_THRESHOLD_MS } from './js/verdict.js';
 import { easternParts, easternToUtc } from './js/format.js';
@@ -79,6 +79,8 @@ function applyScenario(ramps) {
 // ---- poll loop ----
 
 async function poll() {
+  // The chart is optional. A slow prediction request must never delay ramp freshness.
+  loadTideChart().then(chart => { if (chart) store.set({ chart }); }).catch(() => {});
   const data = await loadAll();
   // Publish ramps and their age together. Health alone cannot refresh old rows.
   const patch = rampSnapshot(data.ramps, data.health) ?? {};
