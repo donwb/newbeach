@@ -10,9 +10,12 @@ Volusia County operates ~30 vehicle beach access ramps that open and close throu
 
 ### Reading the board
 
+- Horizon puts the selected city’s driving status under the camera. The count on the right includes every ramp in that city, even when a filter hides some. For example, four open ramps and one permit-only ramp show **4/5**.
+- Overnight closures show **0/5** for a five-ramp city. A stale feed shows **—/5** because the current open count is unknown.
 - The web board checks the oldest ramp observation and the last clean county poll. After 150 seconds it shows the last known status. A successful request to the website alone cannot refresh that timestamp.
 - Salty is the local voice for surf and beach commentary. The board keeps closure times, risk and warnings separate from the jokes. The same condition gets the same line across refreshes within each Eastern daypart.
-- Apple build 51 includes the freshness fix and city commentary. The widgets use their own 30-minute stale threshold.
+- Horizon is live on the web. Internal TestFlight 1.4.1 (59) brings the count to iPhone, iPad and Apple TV. The iPhone and iPad widgets use their own 30-minute stale threshold.
+- On Apple TV, press Left or Right to change cameras and Select to see the camera list. Press Down to browse ramps. The camera stays wide when you change cities.
 
 ## Platforms
 

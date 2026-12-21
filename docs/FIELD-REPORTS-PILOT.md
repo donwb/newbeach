@@ -16,7 +16,7 @@ This exercises the real Swift journal and HTTP client, Go endpoints, migration, 
 
 ## Enroll the pilot phone
 
-iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
+iOS 1.4.1 (59) reached internal TestFlight on 2026-12-20. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
 
 1. Install the iOS build from TestFlight. Open `beachinfo://field-reports` in Safari on the phone.
 2. The owner-only directory `~/Library/Application Support/BeachFieldReports/` on the Studio holds `report.key` for the API and `archive.key` for video. Enter the contents without the trailing newline. Use a private transfer between your own devices. Never paste keys into chat, terminal output or URLs.
@@ -27,7 +27,13 @@ iOS 1.4.1 (54) reached internal TestFlight on December 17. Reporting and the Stu
 
 On the closed Duo, tap **Field reports** below the conditions strip and above the ramp filters. To open this same sheet from Shortcuts, create a shortcut named **Field Reports** with a URL action containing `beachinfo://field-reports` followed by Open URLs. Add it to the Home Screen or assign it to the Action Button. The link carries no credentials and starts no recording. The separate “Siri, log surf with Beach Info” action asks for a description and saves it.
 
-In build 54, tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
+Tap **Finish speaking** before **Save**. Cancel a practice note to keep it out of the journal.
+
+## Video progress (build 55 and later)
+
+During a video transfer, Field Reports shows the bytes acknowledged by the Studio. With Live Activities enabled, a transfer started in the foreground also appears on the Lock Screen and in the Dynamic Island on supported phones. Tap it to return to the journal. The activity contains only the transfer phase and byte counts.
+
+After 35 seconds without an update the activity can show **Check upload**. A failed transfer shows **Upload paused**. Open the app with Tailscale connected to resume from the Studio’s saved offset. iOS can still suspend the transfer when the phone locks. Only a matching checksum earns **Video archived** and 100%.
 
 ## Deployment reference
 
@@ -54,6 +60,7 @@ To pause the receiver, remove only its 8443 mapping, then unload its agent with 
 
 ## What persists
 
+- The [Studio video reviewer](SURF-FORECAST.md#automatic-evaluation-of-video-reports) keeps private visual counts, report labels and forecast comparisons under `~/Library/Application Support/BeachSurfReview`. It checks local deletions on every scan. Only completed videos trigger video review. The [Studio scorecard](SURF-SCORECARD.md) has a separate labels-only reader for voice and typed notes. No transcript or media is saved in the review.
 - A successful Siri acknowledgment means **saved locally**. Capture uses a local UUID and observation time. The app keeps the original words and an editable note. In-app video narration requests only on-device recognition and supports a typed fallback. Voice notes use the app's existing speech recognizer. Siri and system speech availability depend on the phone's settings. The app stores no separate audio recording for voice-only reports.
 - The phone proposes size, surface, shape and rides using conservative word matching. Unmentioned features stay unknown. This lightweight step runs without an LLM or a Studio round trip. Corrections and the checked flag are separate from the original words.
 - The API stores observation text, labels, source, beach, revision and times in Postgres. It accepts no video. The regional nowcast history records issuance, a 15-minute comparison window, inputs and model ID once per rebuild. The clock for the weather observation is separate from the fetch time. A note uses the latest call issued strictly before observation and the most recent preceding conditions snapshot within 45 minutes. This regional estimate describes conditions at that time. Flagler-specific predictions and longer lead times need separate evaluation. A missing match stays missing. Preserve the distinction during training.

@@ -129,14 +129,16 @@ work changes hands. Keep portfolio release status in the existing repo files.
   tailnet-only HTTPS 8443. Verified authorization, resumption, digest,
   owner-only file mode and deletion from the Studio using synthetic bytes.
   Existing proxy mappings were preserved. The 443 proxy returned 502 because
-  its target on 8780 was offline. There is no confirmed independent clip backup.
+  its target on 8780 was offline. See the [backup and restore checks](SURF-SCORECARD.md#monitor-and-recovery).
 - **Duo outer display** — checked native 1398 × 2034 captures. The form now
   keeps Save and Cancel visible when scrolled down. All three UI tests passed
   on the closed Duo and iPhone 17 Pro. The unsigned iPhone Release build passed.
-- **iOS 1.4.1 (54)** — verified in internal TestFlight with the Duo toolbar fix, Watch and widgets.
-  Enrollment returned 200 with the dedicated credential and 401 without it.
-  No reports were written during the production check.
-- **Next** — enroll the observer’s iPhone using the pilot runbook. Keep
-  credentials out of chat and the enrollment URL.
-- **Open hardware checks** — Siri, lock state, outdoor dictation, actual
-  camera and microphone capture, iOS scheduling and transfer via the tailnet.
+- **2026-12-20**. Build 59 is in internal testing. Real video uploads,
+  narration and the earlier forecast have reached the private scorecard.
+  The Live Activity can prompt the observer to reopen the app to finish.
+- **Forecast evaluation**. [Flagler surface v1](SURF-FORECAST.md) went live
+  on 2026-12-19. Score the published call and the regional baseline on the
+  same confirmed visits. Exclude practice notes. The Ponce buoy replay
+  measures offshore height separately.
+- **Next**. Check locked Siri and the upload reminder on build 59. Continue
+  collecting observations before changing thresholds.

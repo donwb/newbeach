@@ -438,29 +438,27 @@ The current warm gradient (cream/sand tones) with teal header is pleasant and be
 
 ### 10.2 Features
 
-> Redesigned twice since the v1 spec below was written. Current design (August
-> 2026, implemented): **two modes, one D-pad press apart** — the detailed specs
-> live in `design-review/design_handoff_tvos_v3/` (the board and its states)
-> and `design-review/design_handoff_tvos_modes/` (the mode switch).
+**Horizon (December 2026)** keeps the camera visible while the remote
+switches between surf conditions, ramp access, Outlook and Ask.
 
-- **Cam mode (resting state)** — the beach cam at its native height (680pt for
-  the 3222×680 relay stream — 1:1, never upscaled), with the verdict, a
-  one-line surf read, and the five ramp cards below. Nothing else.
-- **Board mode** — the cam settles into a 405pt full-width band (100% of the
-  panorama, 0.596× downscale) and the full board fills in: ramp city heading,
-  five ramp cards, surf panel, two weekend day panels, daylight bar.
-- **The verdict never moves** — brand row, weather cluster, clock, and verdict
-  hold identical coordinates in both modes; only the video's bottom edge
-  travels, with the cam caption strip fixed to it.
-- **Remote model** — Down from Cam mode opens the board; Up from the caption
-  strip (nowhere further to go) closes it; Left/Right belong to the focused
-  row (cam switching on the caption strip, city switching on the heading);
-  Menu returns to Cam mode from the board and exits the app from Cam mode.
-- **Mode memory** — opens in the mode it was last left in; falls back to Cam
-  mode after 10 minutes with no remote activity.
-- **Status carried by card fields**, never tinted text — `open` / `limited` /
-  `closed` / `overnight` (an expected end-of-driving close is neutral; red is
-  reserved for a closure nobody planned).
+- The 1920 × 1080 board uses a 120pt header, a 340pt picture and a 620pt
+  lower area. The video and fallback still both use the full width at the
+  original aspect ratio. Bottom alignment removes the top 65pt badge strip.
+- The header names the camera and shows Live, Still or Offline, the forecast
+  high or low, sunset and the Eastern clock. Stale ramp data gets its own warning.
+- The surf report pairs a Georgia headline with the local aside, buoy age,
+  offshore wave height and period, wind forecast, water temperature and
+  official rip risk. The full-width tide curve labels up to four turns and
+  includes the next turn across midnight when available.
+- The footer emphasizes the city verdict with the open/total count at the
+  right edge. Count only fully open ramps. Keep limited ramps in the total.
+  Show zero overnight and replace the numerator with a dash for stale data.
+  Camera and ramp city selection remain independent.
+- Left and Right switch cameras. Select briefly shows the camera list.
+  Down opens ramps, where Left and Right on the heading change city.
+  Up from the camera opens Outlook and Ask controls. Back closes a detail
+  surface or returns to the surf board. After ten minutes of inactivity the
+  app returns to the surf board with the same camera.
 - **Server-owned prose** — verdict copy, per-ramp outlook hints, the surf
   line, and weekend headlines all come from `/api/v2/outlook` +
   `/api/v2/outlook/weekend` and render verbatim.
@@ -486,14 +484,11 @@ The current warm gradient (cream/sand tones) with teal header is pleasant and be
 
 ### 10.4 Time-of-Day Ambient Sky
 
-The full-screen background gradient is computed from the **real position of the sun** for New Smyrna Beach, so a dashboard left on a wall all day visibly moves through the day rather than showing one static color.
-
-- **Sun model:** `SolarCalculator` in the shared `BeachStatus` package — a pure, unit-tested value type that computes the sun's altitude (degrees above the horizon) and the day's sunrise/sunset for NSB's fixed coordinates (≈29.03°N, 80.93°W). No backend or network dependency; sunrise/sunset also drive the times shown under the clock.
-- **Sixteen phases** (grown from the original seven in the 2026-08 redesign — three twilights on each side): anchor palettes from night through the twilights, sunrise, morning, noon and back down. Each phase is a gradient plus a dimming factor (night dims the board below the cam band; the live feed is already dark at night and is never dimmed further).
-- **Continuous, not snapping:** phases are anchor palettes keyed by sun altitude; the active palette is linearly interpolated between the two bracketing anchors, and changes are animated (2s ease) so transitions are imperceptible.
-- **Morning ≠ afternoon:** altitude alone is symmetric (8am and 4pm sit at the same height), so the palette also uses the sun's **direction** (`SolarCalculator.isRising`). A rising track (`night → sunrise → morning → noon`) and a falling track (`noon → afternoon → sunset → evening → night`) share identical endpoints at noon and night, so the rising↔falling switch — which only occurs at the solar-noon and solar-midnight extremes — is seamless, while dawn and dusk get distinct personalities (cool fresh mornings, warm afternoons; soft peach sunrises, saturated orange sunsets).
-
-Implementation: `SkyPalette` in the shared `BeachStatus` package (moved from `TVTheme.swift` in the 2026-08 redesign so iOS/web render pixel-identical skies); phase selection and animation in `BeachRampTV/ContentView.swift`.
+The shared `SolarCalculator` computes sun altitude for New Smyrna Beach locally.
+`HorizonPalette` blends from deep navy to teal between −7° and +10° altitude.
+The camera is always unfiltered. Ramps and detail surfaces retain the
+sixteen-phase `SkyPalette` gradient under a dark veil for contrast.
+`--sky-minutes N` in DEBUG sets the Eastern board clock for layout checks.
 
 ### 10.5 Beach Cam Stream
 

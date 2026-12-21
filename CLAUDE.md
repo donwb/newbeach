@@ -670,7 +670,7 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
 | `NOAA_TIDE_STATION` | API, prediction | The prediction model's tide station (default and prod: `8721120`, oceanside). Learned params follow it, but the hand-measured timing rules are on this station's clock — the server warns at boot on any other, and stored params from another station are refused until the boot retrain. See Tide stations |
 | `NOAA_DISPLAY_TIDE_STATION` | API | Oceanside station for every tide users see — `/tides`, `/api/v2/tides`, the chart, TRMNL (default `8721120`, Daytona Beach Shores; the same station the model runs on). See Tide stations |
 | `NOAA_TEMP_STATIONS` | API | Comma-separated NOAA temp station IDs, averaged. Prod: `8720218` (Mayport) alone since 2026-12-14 — Trident Pier `8721604` has had no temperature data since at least 2026-11-01 and logged an ERROR per fetch. Add it back if NOAA restores the sensor |
-| `NDBC_STATION` | Conditions logger, prediction | NDBC wave buoy ID (default: 41113, Ponce Inlet) |
+| `NDBC_STATION` | Conditions logger, prediction | NDBC wave buoy ID (default: 41113, Cape Canaveral Nearshore) |
 | `PREDICT_WAVES_ENABLED` | API | Set `false` to serve tide-only outlooks (wave series keeps accumulating) |
 | `PREDICT_PERSISTENCE_ENABLED` | API | Set `false` to serve memoryless outlooks — no "did it close yesterday?" prior (training still learns it) |
 | `PREDICT_WATER_LEVEL_ENABLED` | API | Set `false` to drop the water-level anomaly from training and serving (predicted heights only; retrains at boot) |
