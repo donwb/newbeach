@@ -2,6 +2,15 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-23
+- [Deployed shoulder-high labels](https://github.com/donwb/newbeach/actions/runs/51344549060) at `1fdf070`. Verified the new daily label and the Head cutoff at 5.5 ft. Rough sets can span adjacent sizes, so the scorecard keeps close calls separate from exact matches.
+- [Deployed animated wind arrows](https://github.com/donwb/newbeach/actions/runs/51264368521) at `4ec937a` with service worker v43. Don wanted to see where the wind travels without having to reverse the compass direction. The wind detail still shows the source.
+- App Store Connect confirmed iOS and tvOS 1.4.1 (61) in internal testing. Both signed archives passed verification. The Watch app and both widgets are in the iOS archive. Published `flight/build-61` at `4ec937a`. No App Store submission.
+
+## 2026-12-22
+- Internal iOS build 60 added full-clip narration and a retry preview for Field Reports. Build 61 includes these changes.
+- Started separate private size and surface trials. Only calls saved before a confirmed visit count. The public forecast stays on Flagler surface v1.
+
 ## 2026-12-21
 - Rechecked build 59 on both TestFlight platforms. All 24 live web assets matched the release at 12:06 AM ET. The oldest of 27 ramp readings was 53 seconds old. No new flight.
 - Reconciled local main with the deployed Apple sources in `8c64eb8`. Keep the original `flight/build-59` tag and Studio branch local because their history contains machine-specific identifiers. Public build 59 sources are at `f4d4b6f`.

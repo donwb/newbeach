@@ -4,16 +4,16 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-12-21
-summary: Horizon ramp counts are live on web and in internal TestFlight 1.4.1 (59) for iPhone, iPad and Apple TV. App Store remains on 1.4.
+last_verified: 2026-12-23
+summary: Shoulder-high is live in surf reports and outlook cards. The private scorecard separates close calls from exact matches.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
   ipados: 1.4 (46) live since 2026-11-17
   tvos: 1.4 (47) live since 2026-11-17 (Xcode 27.1, carries the 63c8c15 ledger fix)
-  testflight: 1.4.1 (59) in internal testing since 2026-12-20 on iOS, iPadOS and tvOS, verified 2026-12-21.
+  testflight: 1.4.1 (61) in internal testing on iOS, iPadOS and tvOS since 2026-12-23.
   watchos: 1.4 (46) live since 2026-11-17, embedded in the iOS build with its Smart Stack widget
-  web: live since 2026-12-20 (f4d4b6f, Horizon board, open ramp count and ramp detail, full county ramp feed, Flagler surface v1, private Field Reports enabled, service worker v42)
-review: none (1.4 approved and READY_FOR_SALE on both platforms, confirmed 2026-11-17)
+  web: live since 2026-12-23 (1fdf070, shoulder-high surf labels, animated downwind indicators, open ramp count and ramp detail, full county ramp feed, Flagler surface v1, private Field Reports enabled, service worker v43)
+review: none (1.4 approved and READY_FOR_SALE on both platforms, verified 2026-12-23)
 next_dates: []
 blockers: []
 dispatches:
@@ -21,15 +21,16 @@ dispatches:
 ---
 
 ## Top open items
-1. **Check build 59 on hardware before release.** Compare city counts and stale warnings on Duo, iPad and Apple TV. Check pinned widgets, detail, locked uploads, wide camera switching and the overnight tide. See `STATUS-LOG.md` and `docs/FIELD-REPORTS-PILOT.md`.
-2. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
-3. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
-4. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.
-5. **Check camera demand and reliability.** Review the relay viewer log, decide whether to stream on demand and watch the watchdog on a busy Studio. See `docs/CAM-RELAY.md` and `STATUS-LOG.md` (2026-12-01 and 2026-12-11).
-6. **Check Watch installation, widget push and Siri.** See `CLAUDE.md` and `docs/WIDGET-PUSH.md`.
+1. **Verify video narration on the Duo.** Check pauses, Skip and Transcribe again on a saved clip in build 61. Confirm that labels and the original note survive. See `docs/FIELD-REPORTS-PILOT.md`.
+2. **Check build 61 on hardware before release.** Verify downwind arrows and Reduce Motion. Compare city counts and stale warnings on Duo, iPad and Apple TV. Check pinned widgets, detail, locked uploads, wide camera switching and the overnight tide. Check Watch, widget push and Siri. See `docs/FIELD-REPORTS-PILOT.md` and `docs/WIDGET-PUSH.md`.
+3. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
+4. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
+5. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.
+6. **Check camera demand and reliability.** Review the relay viewer log, decide whether to stream on demand and watch the watchdog on a busy Studio. See `docs/CAM-RELAY.md` and `STATUS-LOG.md` (2026-12-01 and 2026-12-11).
 7. **Backlog.** Ramp metadata, analytics, TRMNL outlook, ramp Live Activities and screenshot refresh remain open. County outreach is on hold. See `REQUIREMENTS.md` §16.1 and `INTAKE-volusia-beach-ramps.md` §8.
 
 ## Blockers & risks
+- **Surf archive.** The scheduled external backup succeeded on 2026-12-23. Monitor recurrences of repository timeouts. Keep an independent copy of the recovery key in a password manager.
 - **YouTube can refuse the home IP.** Media segments 403'd on 38.59.7.224 from 2026-11-20 until Wire3 rotated the address; stills cover viewers when it happens. Mitigations in place: quiet hours (no pulls 10pm–6am), the short-stream backoff, IPv4 only.
 - **NSB cam came back 2026-10-01** after being dark upstream since 9/19 (county encoder). Nothing was migrated; the restreamer self-recovered as designed. Keep the Ormond playbook (new ID → migration → deploy) for the day a broadcast goes private or is replaced.
 - **Cams depend on the home Mac Studio** (residential IP restreaming to the cams.donwb.com relay), which is a single point of failure. It has had sleep outages. Runbook: `docs/CAM-RELAY.md`.
@@ -40,12 +41,16 @@ dispatches:
 - **The bundle ID is permanently frozen at `com.donwb.BeachRampTV`** for every platform. This was accepted deliberately and users never see it.
 
 ## Recently shipped
+- 2026-12-23. Surf sizes now include Shoulder from 4.5 ft to below 5.5 ft. The [private scorecard](docs/SURF-SCORECARD.md) separates exact, close and missed sizes.
+- 2026-12-23. Downwind arrows and moving streaks are live on the web and in internal TestFlight build 61 on iPhone, iPad and Apple TV. The private scorecard also shows the direction of travel.
+- 2026-12-22. The Studio began a private [Surface v2 trial](docs/SURF-SCORECARD.md#surface-v2-and-video). Video analysis measures three water zones.
+- 2026-12-22. Internal TestFlight build 60 adds full-clip speech recognition and a retry preview for saved video reports on iOS and iPadOS.
+- 2026-12-22. The Studio reviewer handles low contrast and reversed lighting. The [scorecard](docs/SURF-SCORECARD.md) now compares prospective Ponce size trials against the app. Public forecasts are unchanged.
 - 2026-12-20. The city ramp count is live on the web and in TestFlight build 59. Limited ramps are excluded from the open count. Stale data replaces the numerator with a dash.
 - 2026-12-19. Horizon reached the production web board and ramp detail pages and internal TestFlight on iPhone, iPad and Apple TV. Build 58 includes iPhone and iPad widgets.
 - 2026-12-19. The county feed now includes permit-only ramps. Flagler surface v1 is live with a regional fallback. See `docs/SURF-FORECAST.md`.
 - 2026-12-16. The production board now checks the last clean poll and ramp observations. Salty rotates through 145 lines across 29 groups.
 - 2026-12-14. The water temperature now uses Mayport alone after Trident Pier stopped reporting.
-- 2026-12-11. Ormond-by-the-Sea returned on a new broadcast and the restreamer moved to normal priority.
 
 ## Pointers
 - STATUS-LOG.md: all history, including the full schema-1 file moved verbatim by date.
