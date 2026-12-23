@@ -86,8 +86,6 @@ struct HorizonConditions: View {
     private func metrics(_ surf: HorizonSurf, large: Bool) -> some View {
         let offshore = [surf.height.map { String(format: "%.1f ft", $0) }, surf.period.map { "\($0) s" }]
             .compactMap { $0 }.joined(separator: " · ")
-        let wind = [surf.windDirection, surf.windSpeed].compactMap { $0 }
-            .joined(separator: " ").replacingOccurrences(of: " to ", with: "–")
         let risk: Color? = switch surf.risk?.lowercased() {
         case "high": HorizonInk.coral
         case "moderate": HorizonInk.gold
@@ -96,8 +94,10 @@ struct HorizonConditions: View {
         return HStack(spacing: 0) {
             metric("Offshore", offshore, "water.waves", large)
             divider
-            metric("Wind", wind, surf.bearing == nil ? "wind" : "location.north.circle", large, angle: surf.bearing ?? 0)
-                .accessibilityHint("Forecast wind")
+            metric(surf.windLabel, surf.windValue, large) {
+                WindFlow(bearing: surf.flowBearing, size: large ? 35 : 29)
+            }
+            .accessibilityLabel(surf.windDescription)
             divider
             metric("Water", surf.water.map { "\(Int($0.rounded()))°" } ?? "—", "thermometer.medium", large)
             divider
@@ -110,13 +110,21 @@ struct HorizonConditions: View {
     }
 
     private func metric(_ label: String, _ value: String, _ symbol: String,
-                        _ large: Bool, color: Color? = nil, angle: Double = 0) -> some View {
-        VStack(spacing: large ? 8 : 5) {
+                        _ large: Bool, color: Color? = nil) -> some View {
+        metric(label, value, large, color: color) {
             Image(systemName: symbol).font(.system(size: large ? 29 : 24, weight: .light))
-                .rotationEffect(.degrees(angle)).foregroundStyle(color ?? HorizonInk.aqua)
+        }
+    }
+
+    private func metric<Glyph: View>(_ label: String, _ value: String, _ large: Bool,
+                                     color: Color? = nil, @ViewBuilder glyph: () -> Glyph) -> some View {
+        VStack(spacing: large ? 8 : 5) {
+            glyph()
+                .foregroundStyle(color ?? HorizonInk.aqua)
                 .frame(height: large ? 35 : 29).accessibilityHidden(true)
             Text(label.uppercased()).font(.archivo(large ? 11 : 9, weight: .bold))
                 .tracking(1.15).foregroundStyle(HorizonInk.dim)
+                .lineLimit(1).minimumScaleFactor(0.8)
             Text(value.isEmpty ? "—" : value).font(.archivo(large ? 21 : 16, weight: .semiBold))
                 .tracking(-0.35).foregroundStyle(color ?? HorizonInk.cream)
                 .lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal, 5)

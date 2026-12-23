@@ -11,6 +11,30 @@ struct HorizonTests {
         #expect(HorizonRampCount(open: 0, total: 0, stale: false, overnight: false).reading == "—")
     }
 
+    @Test func windShowsTravelAndPreservesTheSource() {
+        let points = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(separator: " ")
+        var surf = HorizonSurf(line: "", period: nil, risk: nil, buoyAge: nil, windSpeed: "5 to 10 mph")
+        for (i, point) in points.enumerated() {
+            surf.windDirection = point.lowercased()
+            #expect(surf.bearing == Double(i) * 22.5)
+            #expect(surf.flowBearing == Double((i + 8) % 16) * 22.5)
+            #expect(surf.windLabel == "Wind to " + points[(i + 8) % 16])
+            #expect(surf.windValue == "5–10 mph")
+        }
+        surf.windDirection = "E"
+        #expect(surf.windDescription == "Wind forecast from east toward west, 5 to 10 mph")
+        for speed: String? in [nil, "", "0 mph", "Calm", "0 to 0 mph"] {
+            surf.windSpeed = speed
+            #expect(surf.flowBearing == nil)
+        }
+        surf.windSpeed = "0 to 10 mph"
+        #expect(surf.flowBearing == 270)
+        surf.windDirection = "VRB"
+        #expect(surf.flowBearing == nil)
+        #expect(surf.windLabel == "Wind varies")
+        #expect(surf.windValue == "0–10 mph")
+    }
+
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func turn(_ hour: Int, _ type: String, _ height: Double?) -> TidePrediction {

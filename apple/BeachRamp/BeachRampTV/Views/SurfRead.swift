@@ -36,15 +36,10 @@ struct SurfRead: View {
                         .frame(width: 64, height: 54)
                 }
                 separator
-                metric("Wind forecast", value: wind, width: 276) {
-                    if let bearing = surf.bearing {
-                        Image(systemName: "location.north.circle")
-                            .font(.system(size: 52, weight: .light))
-                            .rotationEffect(.degrees(bearing))
-                    } else {
-                        Image(systemName: "wind").font(.system(size: 44))
-                    }
+                metric(surf.windLabel, value: wind, width: 276) {
+                    WindFlow(bearing: surf.flowBearing, size: 58)
                 }
+                .accessibilityLabel(surf.windDescription)
                 separator
                 metric("Water", value: Text(surf.water.map { "\(Int($0.rounded()))°" } ?? "—"), width: 186) {
                     Image(systemName: "thermometer.medium").font(.system(size: 49))
@@ -91,8 +86,7 @@ struct SurfRead: View {
     }
 
     private var wind: Text {
-        let speed = surf.windSpeed?.replacingOccurrences(of: " to ", with: "–") ?? ""
-        let value = [surf.windDirection ?? "", speed].filter { !$0.isEmpty }.joined(separator: " ")
+        let value = surf.windValue
         if value.hasSuffix(" mph") {
             let unit = Text("mph").tv(29)
             return Text("\(String(value.dropLast(4))) \(unit)")
