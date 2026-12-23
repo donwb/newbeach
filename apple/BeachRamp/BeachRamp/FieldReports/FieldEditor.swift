@@ -16,6 +16,7 @@ struct FieldEditor: View {
     @State private var confirmDeletion = false
     @State private var saving = false
     @State private var capturedWords: String?
+    @State private var recovered: String?
 
     init(book: FieldBook, report: FieldReport, editing: Bool) {
         self.book = book
@@ -32,7 +33,7 @@ struct FieldEditor: View {
     private var visibleNote: String { listening ? appending(speech.transcript) : draft.note }
     private var valid: Bool {
         let text = visibleNote
-        return !saving && !narration.running && text.utf8.count <= 8192 &&
+        return !saving && !narration.running && recovered == nil && text.utf8.count <= 8192 &&
             (isVideo ? (editing || clip != nil) : !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
@@ -145,17 +146,33 @@ struct FieldEditor: View {
                         if await FieldMovie.available() { showingCamera = true }
                         else { error = "Camera and microphone access are needed for video. Voice notes work without a camera." }
                     }
-                }.disabled(narration.running)
-                if narration.running {
-                    HStack {
-                        ProgressView()
-                        Text("Transcribing…")
-                        Spacer()
-                        Button("Skip") { narration.stop() }
-                    }
-                } else if narration.unavailable {
-                    Text("No transcript available. Add a note or save the clip by itself.").font(.footnote)
+                }.disabled(narration.running || recovered != nil || saving)
+            }
+            if narration.running {
+                HStack {
+                    ProgressView()
+                    Text("Transcribing…")
+                    Spacer()
+                    Button("Skip") { narration.stop() }
                 }
+            } else if let recovered {
+                Text(recovered).font(.callout)
+                Button("Use transcript as note") {
+                    draft.note = recovered
+                    if !editing { capturedWords = recovered }
+                    self.recovered = nil
+                }
+                Button("Keep current note") { self.recovered = nil }
+            } else if let video = editing ? book.journal.movie(draft.id) : clip {
+                if narration.unavailable {
+                    Text("No transcript available. You can type a note or save the video alone.").font(.footnote)
+                } else if draft.note.split(whereSeparator: { $0.isWhitespace }).count <= 1 {
+                    Text("Very little speech detected. Check the note before saving.").font(.footnote)
+                }
+                Button("Transcribe again", systemImage: "waveform") {
+                    player?.pause()
+                    narration.start(video) { recovered = $0 }
+                }.disabled(saving)
             }
         } footer: { Text("Keep the horizon level and narrate what you see. Video stays private on your phone and configured Studio.") }
     }
@@ -169,11 +186,10 @@ struct FieldEditor: View {
         player = AVPlayer(url: url)
         draft = FieldReport(observedAt: time, text: "", source: .video, spot: draft.spot)
         capturedWords = nil
-        Task {
-            await narration.start(url) {
-                capturedWords = $0
-                draft.note = $0
-            }
+        recovered = nil
+        narration.start(url) {
+            capturedWords = $0
+            draft.note = $0
         }
     }
 

@@ -61,25 +61,59 @@ struct FieldMovie: UIViewControllerRepresentable {
 final class MovieNarration {
     var running = false
     var unavailable = false
+    private var worker: Task<Void, Never>?
     private var task: SFSpeechRecognitionTask?
+    private var legacyAudio: URL?
     private var generation = UUID()
 
-    func start(_ url: URL, deliver: @escaping (String) -> Void) async {
+    func start(_ url: URL, deliver: @escaping (String) -> Void) {
         stop()
         let identity = generation
         running = true
         unavailable = false
+        worker = Task { [weak self] in
+            await self?.transcribe(url, identity: identity, deliver: deliver)
+        }
+    }
+
+    private func transcribe(_ url: URL, identity: UUID, deliver: @escaping (String) -> Void) async {
+        guard generation == identity else { return }
         let status = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
         guard generation == identity else { return }
-        guard status == .authorized, let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en_US")),
+        guard status == .authorized else {
+            running = false
+            unavailable = true
+            return
+        }
+
+        let audio = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer {
+            if legacyAudio != audio { try? FileManager.default.removeItem(at: audio) }
+        }
+        let extracted = (try? await NarrationAudio.extract(url, to: audio)) != nil
+        guard generation == identity else { return }
+        if #available(iOS 26, *), extracted,
+           let words = try? await NarrationAudio.recognize(audio), !words.isEmpty {
+            guard generation == identity else { return }
+            running = false
+            deliver(words)
+            return
+        }
+
+        // Older devices or missing transcription assets. Never use network recognition.
+        guard generation == identity else { return }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en_US")),
               recognizer.supportsOnDeviceRecognition else {
             running = false
             unavailable = true
             return
         }
-        let request = SFSpeechURLRecognitionRequest(url: url)
+        if extracted { legacyAudio = audio }
+        let request = SFSpeechURLRecognitionRequest(url: extracted ? audio : url)
+        request.taskHint = .dictation
+        request.contextualStrings = ["knee high", "waist high", "chest high", "rideable", "mushy", "choppy"]
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
@@ -97,7 +131,11 @@ final class MovieNarration {
     func stop() {
         generation = UUID()
         running = false
+        worker?.cancel()
+        worker = nil
         task?.cancel()
         task = nil
+        if let legacyAudio { try? FileManager.default.removeItem(at: legacyAudio) }
+        legacyAudio = nil
     }
 }
