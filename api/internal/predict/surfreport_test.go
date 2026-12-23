@@ -50,8 +50,22 @@ func TestSurfHeightLabel(t *testing.T) {
 	assert.Equal(t, "knee-high", surfHeightLabel(2.0))
 	assert.Equal(t, "waist-high", surfHeightLabel(3.0))
 	assert.Equal(t, "chest-high", surfHeightLabel(4.0))
+	assert.Equal(t, "chest-high", surfHeightLabel(4.499))
+	assert.Equal(t, "shoulder-high", surfHeightLabel(4.5))
+	assert.Equal(t, "shoulder-high", surfHeightLabel(5.499))
 	assert.Equal(t, "head-high", surfHeightLabel(5.5))
+	assert.Equal(t, "head-high", surfHeightLabel(6.499))
+	assert.Equal(t, "overhead", surfHeightLabel(6.5))
 	assert.Equal(t, "overhead", surfHeightLabel(7.0))
+}
+
+func TestShoulderHighReportAndOutlook(t *testing.T) {
+	now := et(1, 9, 0)
+	wave := freshWave(now, 5.25, fp(7))
+	report := BuildSurfReport(now, wave, offshoreCond(), nil)
+	assert.Equal(t, "shoulder-high", report.HeightLabel)
+	assert.Contains(t, strings.ToLower(report.Line), "shoulder-high")
+	assert.Equal(t, "Shoulder-high", surfDayLabel(&wave.HeightFt))
 }
 
 func TestWindShore(t *testing.T) {

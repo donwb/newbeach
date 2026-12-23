@@ -53,6 +53,8 @@ func surfHeightLabel(ft float64) string {
 		return "waist-high"
 	case ft < 4.5:
 		return "chest-high"
+	case ft < 5.5:
+		return "shoulder-high"
 	case ft < 6.5:
 		return "head-high"
 	default:

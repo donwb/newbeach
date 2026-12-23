@@ -48,12 +48,19 @@ func TestPickVariantSpreads(t *testing.T) {
 
 // Every variant fits where the original fit: the tvOS surf headline is one
 // 42pt line, the verdict a single 84pt line. Budgets are the longest
-// original strings with the longest label ("overhead") substituted.
+// original strings. Exercise the longest label each pool can receive.
 func TestVoicePoolsFitTheirSlots(t *testing.T) {
 	for key, pool := range surfPools {
 		require.NotEmpty(t, pool, key)
 		for _, v := range pool {
-			line := fillHeight(v, "overhead")
+			label := "shoulder-high"
+			switch key {
+			case SurfCleanSmall + ":knee-high":
+				label = "knee-high"
+			case SurfCleanSmall + ":waist-high":
+				label = "waist-high"
+			}
+			line := fillHeight(v, label)
 			assert.LessOrEqual(t, len([]rune(line)), 52, "%s: %q", key, line)
 			if strings.HasSuffix(key, ":nolabel") {
 				assert.NotContains(t, v, "{h}")
