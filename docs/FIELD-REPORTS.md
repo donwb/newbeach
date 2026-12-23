@@ -140,5 +140,11 @@ work changes hands. Keep portfolio release status in the existing repo files.
   on 2026-12-19. Score the published call and the regional baseline on the
   same confirmed visits. Exclude practice notes. The Ponce buoy replay
   measures offshore height separately.
-- **Next**. Check locked Siri and the upload reminder on build 59. Continue
-  collecting observations before changing thresholds.
+- **2026-12-22**. iOS 1.4.1 (60) reached internal TestFlight with full-clip narration
+  and a preview before replacing a saved note. See the [Duo checks](FIELD-REPORTS-PILOT.md#check-video-narration-on-the-duo).
+- **2026-12-23**. Internal build 61 carries the narration changes. The server now
+  uses Shoulder between Chest and Head. Keep the picker value when narration
+  describes a range of waves. The [scorecard](SURF-SCORECARD.md#breaking-wave-size)
+  reports adjacent sizes separately from exact matches.
+- **Next**. Check narration, locked Siri and the upload reminder on build 61.
+  Continue collecting observations for the private surface trial.

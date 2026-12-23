@@ -1,6 +1,6 @@
 # Ponce wave forecast and Flagler surf windows
 
-**December 19, 2026.** The API runs Flagler surface v1 for the shared surf line. The Studio continues to issue forecasts for daylight sessions and evaluate reports privately. Ponce height projections and session rankings stay on the Studio.
+**December 23, 2026.** The API runs Flagler surface v1 for the shared surf line. The Studio continues to issue forecasts for daylight sessions and evaluate reports privately. Ponce height projections and session rankings stay on the Studio.
 
 The local replay and installation commands use the Studio checkout of `feature/flagler-surf-forecast`. The live forecast runs from `main`.
 
@@ -10,6 +10,18 @@ The Go port in `api/internal/predict/surface.go` evaluates the current half hour
 
 Check `surf_report.model_version` on `/api/v2/outlook` for `flagler-surface-v1` or `surf-rules-v1` when the buoy has a reading. Missing or stale grids, a flat observation, or an abstention keep the original rules. The server caches grid pairs for 20 minutes, limits stale reuse to 45 minutes and rejects updates older than 12 hours. Set `FLAGLER_SURFACE_ENABLED=false` to roll back the classifier alone. The API archives the chosen report, inputs and original baseline together. Confirmed reports are evaluation data. They do not automatically change the coefficients or thresholds.
 
+The current report uses buoy height. Outlook cards use each day's maximum marine forecast. A shoulder-high forecast and a head-high observation can coexist. The wind arrows use the opposite bearing from the meteorological source direction. They do not change forecast inputs.
+
+## Flagler size experiment
+
+On 2026-12-22 the Studio began comparing two Ponce size estimates with the published app call. On 2026-12-23 the shared height labels gained Shoulder for values from 4.5 ft up to, but excluding, 5.5 ft. Head now starts at 5.5 ft and Overhead still starts at 6.5 ft. These are approximate bands on the model input. A buoy reading cannot tell us the height of each breaking wave. This change leaves the wind, period, surface and hazard rules alone.
+
+- Each new hourly Ponce issue saves a `breaker` field with the version, input time, buoy height, dominant period, mean wave direction, unadjusted category and experimental category, or null on abstention. The collection job never reads reports.
+- `flagler-size-v2` adds Shoulder to both estimates. The scorecard keeps the earlier v1 calls in a separate table and always uses the original saved labels. Both versions use the latest available 41070 sample at issuance. The reference uses the app's size thresholds directly. The trial uses the same thresholds on `H * sqrt((T / 10) * cos(direction - 65°))` with H in feet and T in seconds. This is a relative index. The 10-second reference and existing 65° shoreline bearing are assumptions. No beach heights were fitted. The index does not resolve sandbars, breaking depth or swell mixtures.
+- The [private scorecard](SURF-SCORECARD.md) compares exact matches on the same confirmed Flagler visits, including after sunset. Use the latest strictly earlier issue within 75 minutes. Require a sample no older than two hours at the visit, an eligible app size and a valid incoming direction. Never skip an abstention to substitute an older call.
+- Run `python3 -B scripts/surf/breaker.py` for historical diagnostics. This checks the archived 41070 input against its saved digest. Historical estimates never enter the prospective scorecard.
+- Keep `breaker.py` with both the collector and the board during upgrades. For height vocabulary changes, update `evaluate.py` in the board and reviewer, sample all bands in `api/cmd/surf-catalog` and refresh the installed reviewer catalog. Verify it still recognizes the original phrases. A changed rule needs a new version. Preserve all prior issues.
+
 ## Local surface comparison
 
 Starting December 18 at 10:10 pm ET, new snapshots contain `flagler-surface-v1` alongside the unchanged `flagler-window-v2` rankings. Each half hour has a label, a reason and, when available, a breakdown of the score in `row.surface`. The private [scorecard](SURF-SCORECARD.md) compares eligible calls against confirmed reports. Old snapshots never get retroactive predictions. Changing the classifier requires a new version and a new comparison cohort.
@@ -17,6 +29,16 @@ Starting December 18 at 10:10 pm ET, new snapshots contain `flagler-surface-v1` 
 The initial heuristic assumes a 65° onshore wind bearing. It combines the onshore and cross-shore components, gusts, wind shifts, wave height relative to period, and a short secondary period when available. A three-hour history from the same frozen NWS grid supplies a residual chop estimate with a one-hour half-life. These are modeled winds, including earlier intervals in the grid. A missing interval keeps its original age. The classifier needs at least four prior half hours to call it clean. Missing inputs, flat seas or insufficient evidence can leave a half hour unclassified.
 
 The labels are Clean, Textured, Choppy and Blown out. The score is an experimental rule with provisional thresholds, independent of rip outlooks and session ranking. It does not predict whether waves peel or whether the water is safe. The two initial beach observations informed development and stay outside prospective scoring.
+
+## Surface v2 trial
+
+The Studio began issuing `flagler-surface-v2-trial1` at 10:45 pm ET on December 22, 2026. The working distinction is that textured water has small waves in mixed patterns with little form. Choppy water changes faster, with more frequent short disturbances and whitewater both outside and inside the break. Coherent breaking waves can also leave a lot of foam.
+
+- Each half-hour collection stores a separate `surface_trial` in the compressed window snapshot. It covers the current and following two half hours, including darkness. The original v1 rows, hazards and session rankings retain their existing meaning.
+- The last 12 [NSB airport observations](https://api.weather.gov/stations/KEVB/observations?limit=12) supply up to four hours of speed and direction. Use the latest reading available by the target time and issuance. Blend its wind vector with the local grid at 70% weight when fresh, decaying linearly to zero over 90 minutes. Reconstruct six prior half hours the same way. Grid winds still work during a station outage. Airport wind can differ from the beach.
+- Keep the v1 wind exposure, gust, shift, residual chop and strong wind rules. Add up to three points for the wind-wave fraction of combined squared heights when the marine grid supplies wind waves and swell. Otherwise use the shorter available period, from zero points at eight seconds to three at five seconds. Add one point for distinct periods at least three seconds apart with the shorter at most seven seconds, and one for swell directions separated by roughly 45° or more. The first snapshot lacked separate heights and directions. Periods alone cannot identify the origin of the waves.
+- The proposed score starts Textured at 3 and Choppy at 11. Short period alone cannot force Choppy. Only later visits can test it. The collector never reads labels or video, and the [trial score](SURF-SCORECARD.md#surface-v2-and-video) never reconstructs missed forecasts.
+- Keep `surface_trial.py` with the collector, board and reviewer when updating their copies of `collect.py`. Keep `sea_state.py` with the video reviewer. Bump the corresponding version before changing a rule or metric. Keep old snapshots intact.
 
 ## Buoy feed failover
 
@@ -83,7 +105,7 @@ The summary counts each completed report once. Only confirmed, ready reports ent
 - **Regional call.** The API freezes its line and issue time with the observation. Accept only a call strictly before the observation and less than 15 minutes old. The installer runs `api/cmd/surf-catalog` against the actual Go renderer to identify exact lines. Changed or unrecognized wording stays ungraded. This lookup infers the original category from the rendered text. It never uses later measurements to reconstruct a forecast.
 - **Grading convention.** Compare the regional height label to confirmed size, including Flat. Blown-out lines leave size unstated. Treat clean_small and good as clean, accepting either Clean or Glassy. Compare choppy and blown directly with Choppy and Blown out. Skip surface for flat and firing and skip any unreported field. These are coarse pilot comparisons. Shape, rides and foam counts have no corresponding prediction.
 - **Flagler window.** Use the frozen half hour covering the walk, with its original version, score, weather, hazard and 90-minute ranking. Group confirmed surfaces by best, alternative, outside or no pick. Other spots and missing coverage stay separate. A single choppy observation in the top window cannot establish that another time was better.
-- **Corrections and removal.** The reviewer refreshes reports every 30 minutes during the first day, then daily. It reuses visual metrics while the clip is unchanged. A missing API report clears the comparison and visual data and waits for sync. Network errors exclude stale records from grades and trigger retries. A missing clip or local deletion marker removes the result on the next scan. Recheck after reconnecting the phone. Up to 12 pending lookups run per pass.
+- **Corrections and removal.** The reviewer refreshes reports every 30 minutes during the first day, then daily. It reuses visual metrics while the clip and detector version are unchanged. A missing API report clears the comparison and visual data and waits for sync. Network errors exclude stale records from grades and trigger retries. A missing clip or local deletion marker removes the result on the next scan. Recheck after reconnecting the phone. Up to 12 pending lookups run per pass.
 - **Troubleshooting.** Check the summary for `awaiting_report`, `api_error`, `comparison_error` or `video_error`. Check enrollment and connectivity, forecast archive availability, FFmpeg and NumPy as applicable. The agent suppresses diagnostic output to protect private paths. Run `launchctl kickstart "$job"` for another scan. Normal refresh intervals still apply.
 
 ### Install or pause the reviewer
@@ -99,13 +121,25 @@ To pause for this login, run `launchctl bootout "$job"`. This leaves the receive
 
 ## Visual check for an individual beach clip
 
-Run `python3 -B scripts/surf/visual.py "$movie"` with the local movie path in `movie`, FFmpeg on PATH and NumPy installed. This manual experiment reads video only. It accesses no report, labels, audio or forecast and writes only aggregate counts to standard output. Keep the movie and any review frames private. No scheduled job reads clips.
+Run `python3 -B scripts/surf/visual.py "$movie"` with the local movie path in `movie`, FFmpeg on PATH and NumPy installed. This manual experiment reads video only. It accesses no report, labels, audio or forecast and writes only aggregate measurements to standard output. Keep the movie and any review frames private. The separate scheduled reviewer runs the same analysis on completed clips.
 
-The first version samples the first 30 seconds at five frames per second. In each frame it looks for a nearly straight horizon across at least 10 of 12 vertical strips, then samples a fixed band about 1–10% of image height below the detected edge. Inspect the framing before interpreting results. The method assumes daylight, bright sky over darker water, a visible horizon near the middle and breaking waves within the sampled region.
+Since 2026-12-22 `bright-bands-v2` samples five frames per second for up to 30 seconds. It keeps the high-contrast sky check and also looks for changes in brightness in either direction and in the difference between blue and red. A straight edge must have support across at least 10 of 12 strips. Overcast water can be brighter than the sky. Prefer a quiet region above the line and cap each strip’s vote so a few bright breakers cannot dominate. Sample water about 1–10% of image height below the line.
+
+Coverage counts detections. Check the location of the estimated horizon separately. No review frames are retained.
 
 For each of four grayscale thresholds, count frames where at least six strips each show two or more separate bright bands. A row qualifies when over 40% of that strip exceeds the threshold. Short gaps merge and isolated specks drop out. Compare the counts against the number of tracked frames. Missing horizon coverage is unknown. Repeated frames sample the same foam. Brightness, glare, tilt, zoom and distance to shore affect the counts.
 
-Use this as a check for persistent visible whitewater after visual review. It cannot measure height, period, chop, wave count or rideability. Compare against independently reviewed clips with different conditions and similar framing before considering any use in model scoring.
+Use the fixed-threshold analysis as a check for persistent visible whitewater after visual review. It cannot measure height, period, chop, wave count or rideability. Compare against independently reviewed clips with different conditions and similar framing before considering any use in model scoring.
+
+### Three water zones
+
+`water-zones-v1` uses the same frames and horizon, with a separate 216 × 54 sample spanning 1.5–24% of the shorter image dimension below the line. Within each vertical strip, normalize luminance using distant water and the bright end of the distribution. Require at least five seconds of usable samples and 70% coverage. Estimate the first break from two consecutive rows with repeated bright patches spanning at least a fifth of the width. Split the remaining depth evenly between the breaking zone and inside water. Missing contrast, heavy clipping or an unsupported break can leave the whole clip unmeasured.
+
+- Outside, count isolated bright area, mean horizontal contrast and the fraction of pixels changing by at least 10% of relative contrast in 0.2 seconds.
+- At the break, measure how much bright area has neighbors on both sides at similar depth. A long bright crest scores higher than scattered patches.
+- Inside, measure bright area, the share of bright pixels also bright one second later, and newly bright area per second. Renewal can exceed 100% if pixels brighten repeatedly. Skip temporal comparisons across missing samples.
+
+These are image coordinates. A pan, zoom, glare, camera shake or sand in the near zone can change the results. A bright pixel after one second can be different foam. Use steady, similarly framed clips to test repeatability. No video classification or webcam ingestion runs in production.
 
 ## Flagler Avenue session preview
 

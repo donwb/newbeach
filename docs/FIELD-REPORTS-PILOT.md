@@ -14,9 +14,17 @@ FIELD_REPORT_E2E=1 go test -count=1 -run TestPhoneToStudio ./internal/fieldrepor
 
 This exercises the real Swift journal and HTTP client, Go endpoints, migration, historical comparison, correction, a synthetic file spanning two chunks and erasure. Ordinary Go tests skip this Mac-only check. Also run `swift test` from `apple/BeachRamp/BeachStatus` and `FieldReportUITests` in the iOS scheme.
 
+## Check video narration on the Duo
+
+Use iOS 1.4.1 (60) or later. Try a 30-second clip with a few seconds of surf before speaking and a pause between two sentences. Check that the note includes the last sentence. Verify that Skip and retaking a clip cancel recognition. A video can still be saved with no text.
+
+- With an installed US English model on iOS 26 or later, the phone reads the first audio track, converts it to protected mono audio and collects final phrases through the end of the file. It removes the temporary audio after use. Earlier devices and devices without those models use the on-device speech recognizer when available.
+- To recover a saved video, open its journal entry and tap **Transcribe again**. Compare the preview with the existing note. Choose **Use transcript as note** or **Keep current note**. Only Save updates the journal. The immutable original and confirmed labels stay intact.
+- Check a silent video and a denied speech permission. Both should allow manual entry. Very short results prompt a review. Never upload a clip to a speech service.
+
 ## Enroll the pilot phone
 
-iOS 1.4.1 (59) reached internal TestFlight on 2026-12-20. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
+iOS 1.4.1 (61) reached internal TestFlight on 2026-12-23. Reporting and the Studio receiver are already enabled. For this installation, skip the deployment steps below.
 
 1. Install the iOS build from TestFlight. Open `beachinfo://field-reports` in Safari on the phone.
 2. The owner-only directory `~/Library/Application Support/BeachFieldReports/` on the Studio holds `report.key` for the API and `archive.key` for video. Enter the contents without the trailing newline. Use a private transfer between your own devices. Never paste keys into chat, terminal output or URLs.
