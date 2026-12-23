@@ -38,22 +38,11 @@ export function brand(day) {
       : '<path d="M22 31a19 19 0 0 1 14-23 19 19 0 0 0 23 23l-2 3"/><path d="M54 4v12m-6-6h12" stroke-width="2.5"/>') +
     '<path d="M3 40q9-6 18 0t18 0 18 0 18 0M8 51q7-5 15 0t16 0 16 0 15 0M19 61q6 4 20 0t20 0"/></svg>';
 }
-export function windIcon(deg) {
-  return '<svg width="54" height="54" viewBox="-27 -27 54 54"><circle r="24" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M0 -17L11 13 0 8 -11 13Z" transform="rotate(' +
-    deg + ')" fill="currentColor"/></svg>';
-}
-
 // The server owns the language. Split only at the first sentence boundary.
 export function splitSurf(line) {
   const text = line?.trim() || 'No surf read right now.';
   const i = text.indexOf('. ');
   return i < 0 ? [text, ''] : [text.slice(0, i + 1), text.slice(i + 2)];
-}
-
-export function bearing(direction) {
-  const points = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
-  const index = points.indexOf(direction?.toUpperCase());
-  return index < 0 ? null : 22.5 * index;
 }
 
 // Match HorizonTideWindow. Never present reflected interpolation anchors as

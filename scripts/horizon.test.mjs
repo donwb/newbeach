@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearing, horizonChart, isOvernightClosed, splitSurf, tideWindow } from '../web/js/horizon.js';
+import { bearing, windReading, windIcon } from '../web/js/wind.js';
+import { horizonChart, isOvernightClosed, splitSurf, tideWindow } from '../web/js/horizon.js';
 import { categoryFromStatus } from '../web/js/format.js';
 
 test('keeps every sentence and distinguishes north from variable wind', () => {
@@ -10,6 +11,29 @@ test('keeps every sentence and distinguishes north from variable wind', () => {
   assert.equal(bearing('N'), 0);
   assert.equal(bearing('nnw'), 337.5);
   assert.equal(bearing('VRB'), null);
+});
+
+test('the arrow and label follow travel, keeping source and speed in the description', () => {
+  const compass = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
+  compass.forEach((source, i) => {
+    const wind = windReading(source.toLowerCase(), '5 to 10 mph');
+    const dest = (i + 8) % 16;
+    assert.equal(wind.angle, dest * 22.5);
+    assert.equal(wind.label, 'Wind to ' + compass[dest]);
+    assert.equal(wind.value, '5–10 mph');
+    assert.ok(windIcon(wind.angle).includes('rotate(' + wind.angle + ' 24 24)'));
+  });
+  assert.equal(windReading('E', '10 mph').description, 'From east toward west, 10 mph');
+  assert.equal(windReading('W', '0 to 10 mph').angle, 90);
+});
+
+test('calm, missing, variable and unknown winds have no moving arrow', () => {
+  for (const args of [['S', '0 mph'], ['N', 'Calm'], ['VRB', '12 mph'], ['Variable', '3 mph'],
+    [null, '5 mph'], ['NNW', null], ['<script>', '4 mph'], []]) {
+    assert.equal(windIcon(windReading(...args).angle), '');
+  }
+  assert.equal(windReading('N', '0 mph').value, 'Calm');
+  assert.equal(windReading('VRB', '12 mph').label, 'Wind varies');
 });
 
 test('permit-only is limited and only a current overnight outlook overrides observations', () => {

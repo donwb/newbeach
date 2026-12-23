@@ -8,7 +8,8 @@
 import { escapeHTML, prettyRampName, titleCase, sinceString, clock, categoryFromStatus } from '../format.js';
 import { boardAside, buildVerdict, statusPhrase, nextExtreme, tideIsRising } from '../verdict.js';
 import { sortRampsForCity } from '../order.js';
-import { bearing, brand, horizonChart, icon, isOvernightClosed, splitSurf, windIcon } from '../horizon.js';
+import { windIcon, windReading } from '../wind.js';
+import { brand, horizonChart, icon, isOvernightClosed, splitSurf } from '../horizon.js';
 import { events as solarEvents } from '../solar.js';
 import { mountCam, setCamSource, unmountCam, pickCamera, camSource, camSelectable } from '../cam.js';
 import { loadCameras } from '../api.js';
@@ -103,7 +104,7 @@ export function createBoardView(store) {
           </div>
           <div class="measurements">
             <div>${icon('swell', 39)}<small>Offshore</small><strong id="offshore"></strong></div>
-            <a href="/wind"><span id="bearing"></span><small>Wind forecast</small><strong id="wind"></strong></a>
+            <a href="/wind" id="wind-link"><span id="bearing" aria-hidden="true"></span><small id="wind-label">Wind forecast</small><strong id="wind"></strong></a>
             <a href="/water">${icon('water', 38)}<small>Water</small><strong id="water"></strong></a>
             <div id="risk">${icon('flag', 38)}<small>Rip risk</small><strong></strong></div>
           </div>
@@ -547,10 +548,17 @@ export function createBoardView(store) {
     if (Number.isFinite(surf?.wave_height_ft)) readings.push(surf.wave_height_ft.toFixed(1) + ' <small>ft</small>');
     if (Number.isFinite(surf?.dominant_period_s)) readings.push(Math.round(surf.dominant_period_s) + ' <small>s</small>');
     $('#offshore').innerHTML = readings.join(' · ') || '—';
-    const angle = bearing(period?.wind_direction);
-    $('#bearing').innerHTML = angle == null ? icon('wind',38) : windIcon(angle);
-    const wind = [period?.wind_direction, period?.wind_speed?.replace(' to ', '–')].filter(Boolean).join(' ');
-    $('#wind').innerHTML = escapeHTML(wind || '—').replace(/ mph$/, ' <small>mph</small>');
+    const wind = windReading(period?.wind_direction, period?.wind_speed);
+    const link = $('#wind-link');
+    const description = 'Wind forecast · ' + wind.description;
+    // The clock updates independently. Keep the same SVG between readings.
+    if (link.title !== description) {
+      link.title = description;
+      link.setAttribute('aria-label', description);
+      $('#bearing').innerHTML = windIcon(wind.angle) || icon('wind', 38);
+      $('#wind-label').textContent = wind.label;
+      $('#wind').innerHTML = escapeHTML(wind.value).replace(/ mph$/, ' <small>mph</small>');
+    }
     $('#water').textContent = s.tide?.water_temp_avg == null ? '—' : Math.round(s.tide.water_temp_avg) + '°';
     $('#risk strong').textContent = report?.rip_risk || '—';
     $('#risk').dataset.level = report?.rip_risk?.toLowerCase() || '';

@@ -11,9 +11,9 @@ import { createStore } from './js/store.js';
 import { loadAll, loadTideChart, rampSnapshot } from './js/api.js';
 import { startGroundEngine } from './js/sky.js';
 import { createRouter } from './js/router.js';
-import { createBoardView } from './js/views/board.js?v=42';
+import { createBoardView } from './js/views/board.js?v=43';
 import { createDetailView } from './js/views/detail.js?v=41';
-import { createStatView } from './js/views/stat.js';
+import { createStatView } from './js/views/stat.js?v=43';
 import { STALE_THRESHOLD_MS } from './js/verdict.js';
 import { easternParts, easternToUtc } from './js/format.js';
 

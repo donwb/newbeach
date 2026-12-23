@@ -5,6 +5,7 @@
  */
 
 import { escapeHTML, titleCase, clock, easternMidnight, easternParts } from '../format.js';
+import { windIcon, windReading } from '../wind.js';
 import { nextExtreme, tideIsRising } from '../verdict.js';
 import { curvePoints, renderTideChartSVG } from '../tide.js';
 
@@ -93,6 +94,7 @@ export function createStatView(store) {
 
   function unmount() {
     while (unsubs.length) unsubs.pop()();
+    previousWind = undefined;
     root = null;
   }
 
@@ -103,6 +105,7 @@ export function createStatView(store) {
     </div>
   `;
 
+  let previousWind;
   function update(s) {
     const aside = $('#stat-aside');
     aside.textContent = statAside(kind, s);
@@ -113,7 +116,8 @@ export function createStatView(store) {
     } else if (kind === 'water') {
       body.innerHTML = renderWater(s);
     } else {
-      body.innerHTML = renderWind(s);
+      const html = renderWind(s);
+      if (html !== previousWind) body.innerHTML = previousWind = html;
     }
   }
 
@@ -156,12 +160,22 @@ export function createStatView(store) {
   function renderWind(s) {
     const c = s.weather?.current;
     const forecast = s.weather?.forecast || [];
-    if (!c) return '<p class="boot-loading">Loading wind data…</p>';
+    if (!c && !forecast.length) return '<p class="boot-loading">Loading wind data…</p>';
+    const windRow = (label, reading) => {
+      const wind = windReading(reading.wind_direction, reading.wind_speed);
+      const caption = wind.to ? 'From ' + wind.from + ' toward ' + wind.to : wind.label === 'Wind varies' ? 'Variable' : '';
+      return `<div class="stat-row wind-row">
+        <span>${escapeHTML(label)}<small>${caption}</small></span>
+        <span class="row-value" aria-label="${escapeHTML(wind.description)}">
+          ${windIcon(wind.angle)}${escapeHTML(wind.value)}
+        </span>
+      </div>`;
+    };
     return `
       <div class="stat-rows">
-        ${row('Now', `${c.wind_direction || ''} ${c.wind_speed || ''}`.trim())}
-        ${c.wind_gust ? row('Gusts', c.wind_gust) : ''}
-        ${forecast.slice(0, 6).map((p) => row(p.name, `${p.wind_direction || ''} ${p.wind_speed || ''}`.trim())).join('')}
+        ${c ? windRow('Now', c) : ''}
+        ${c?.wind_gust ? row('Gusts', c.wind_gust) : ''}
+        ${forecast.slice(0, 6).map((p) => windRow(p.name, p)).join('')}
       </div>
     `;
   }
