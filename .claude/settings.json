@@ -10,10 +10,5 @@
       "Bash(make restreamer-status)",
       "Bash(make watchdog-status)"
     ]
-  },
-  "hooks": {
-    "Stop": [
-      { "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/status-guard.sh", "timeout": 10 } ] }
-    ]
   }
 }

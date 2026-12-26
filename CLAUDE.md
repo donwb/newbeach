@@ -605,9 +605,7 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
   every 10 min, `make deploy-watchdog` / `watchdog-status`) acts on outages instead of
   waiting for Don to notice the stills: scripted fixes first (PO-token plugin reinstall,
   `brew upgrade yt-dlp` on the resolve-failure signature), then a headless `claude -p`
-  escalation with a `dontAsk` allowlist, then email. The headless run sets `CAM_WATCHDOG=1`
-  and `.claude/hooks/status-guard.sh` skips on it — keep that, or the status prompt
-  replaces the emailed report. Details in `docs/CAM-RELAY.md` → Watchdog.
+  escalation with a `dontAsk` allowlist, then email. Details in `docs/CAM-RELAY.md` → Watchdog.
 - **Retired:** `scripts/update-stream-url.sh` (the URL-push cron). Remove its crontab entry wherever the restreamer gets installed.
 
 ## Tidbyt (Retired)
@@ -714,25 +712,3 @@ When working as part of an agent team on this project:
 - **v1 endpoints are legacy** — the Tidbyt device that required exact JSON compatibility was retired in August 2026; keep v1 stable by default but it is no longer frozen
 - **Coordinate on shared types** — if you're defining Go structs or Swift models that others will use, message the team before finalizing the shape
 - **Test your work** — write tests as you go, don't leave them for later
-
-## Portfolio Control Tower
-
-This repo is one of the repos in Don's portfolio, managed from a hub at `~/dev/atc`. Two rules:
-
-**1. Portfolio status (schema 2).** `PORTFOLIO-STATUS.md` follows the shape in
-`/Users/donwb/dev/atc/STATUS-REQUEST.md`. At the end of any session that changes
-status-relevant facts (version/build, review state, dates, blockers, shipped work,
-dispatch outcomes), update the header, bump `last_verified`, and append the history to
-`STATUS-LOG.md`. A Stop hook (`.claude/hooks/status-guard.sh`) enforces this: if commits
-landed on a later day than `last_verified`, it asks once per session. Either update the
-file, or say in one line why nothing status-relevant changed. Never edit files in
-`~/dev/atc` from this repo.
-
-**2. Work arrives as dispatches.** The hub sends instructions as brief files in
-`/Users/donwb/dev/atc/dispatches/` (named `YYYY-MM-DD-<repo>-<topic>.md`); Don points a session
-here at one when it's time to execute. Read the whole brief first — it carries cross-repo
-context this repo can't see. Verify its claims against this repo before editing
-(skip-and-report on mismatch), honor any "do now" vs. "stage until <trigger>" tiers, and
-this repo's own rules (tests, freezes, branch discipline) always still govern. When the
-work lands, record the outcome in the `dispatches:` list of `PORTFOLIO-STATUS.md` — that
-update is how the hub finds out.
