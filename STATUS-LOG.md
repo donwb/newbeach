@@ -2,6 +2,13 @@
 
 Append-only, newest first. Schema 2 (2026-09-26): history lives here; `PORTFOLIO-STATUS.md` keeps only the current state.
 
+## 2026-12-28
+- Three of five cams went down around 12:15pm. NSB and Dunlawton were stuttering at the county's encoder and Ormond Beach had no county stream. The relay and the restreamer were healthy.
+- The outage exposed a dead PO-token server: `node@22` had been unable to launch since about 12/10 after a Homebrew simdjson upgrade. The watchdog upgraded yt-dlp (2026.11.23 to 2026.12.12), lost the plugin, could not reinstall it and emailed every 10 minutes. `brew upgrade node@22` (22.24.0) fixed it and the watchdog reinstalled the plugin at 1:29pm.
+- Don chose a still over a jerky stream. Added the stutter cutoff to the restreamer and a held state to the watchdog at `0755c99`, deployed to the Studio at 1:55pm. It cut Dunlawton at 20% of real time two minutes later. CI passed.
+- Considered and dropped: riding the gaps out with longer relay and stall timeouts (keeps the jerky stream on air), and a delay buffer (NSB's video is dropped upstream, not late, so a buffer drains and never refills).
+- Open: the watchdog's headless `claude` escalation exited 1 after 5 seconds and was not investigated.
+
 ## 2026-12-23
 - [Deployed shoulder-high labels](https://github.com/donwb/newbeach/actions/runs/51344549060) at `1fdf070`. Verified the new daily label and the Head cutoff at 5.5 ft. Rough sets can span adjacent sizes, so the scorecard keeps close calls separate from exact matches.
 - [Deployed animated wind arrows](https://github.com/donwb/newbeach/actions/runs/51264368521) at `4ec937a` with service worker v43. Don wanted to see where the wind travels without having to reverse the compass direction. The wind detail still shows the source.

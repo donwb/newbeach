@@ -4,7 +4,7 @@ app: Volusia Beach Info
 repo: /Users/donwb/dev/newbeach
 one_liner: Real-time Volusia County beach access ramp status, tides, weather, and live beach cams across web, Apple platforms, and TRMNL e-ink displays.
 lifecycle: live+iterating
-last_verified: 2026-12-23
+last_verified: 2026-12-28
 summary: Shoulder-high is live in surf reports and outlook cards. The private scorecard separates close calls from exact matches.
 versions:
   ios: 1.4 (46) live since 2026-11-17 (Xcode 27.1, iPhone Duo-ready, tag flight/build-46)
@@ -26,13 +26,14 @@ dispatches:
 3. **Update both TRMNL plugins.** Install `trmnl/template.html` and `trmnl/template-x.html` in the plugin settings and confirm stale warnings. The web deploy only updates the API.
 4. **Reply to the New Smyrna reader who caught the tide station.** See the 2026-11-29 draft and `STATUS-LOG.md`. The display and model now use the oceanside gauge.
 5. **Review actual predictions since 2026-12-06.** Compare false alarms, missed morning holds and reopen timing against the scorecard, excluding stale days. See `CLAUDE.md` and `scripts/predict-assess.py`.
-6. **Check camera demand and reliability.** Review the relay viewer log, decide whether to stream on demand and watch the watchdog on a busy Studio. See `docs/CAM-RELAY.md` and `STATUS-LOG.md` (2026-12-01 and 2026-12-11).
+6. **Check camera demand and reliability.** Find out why the watchdog's headless `claude` run exited 1 after 5 seconds on 2026-12-28. Watch the stutter cutoff's 70% threshold in the cam logs. Review the relay viewer log, decide whether to stream on demand and watch the watchdog on a busy Studio. See `docs/CAM-RELAY.md` and `STATUS-LOG.md` (2026-12-01 and 2026-12-11).
 7. **Backlog.** Ramp metadata, analytics, TRMNL outlook, ramp Live Activities and screenshot refresh remain open. County outreach is on hold. See `REQUIREMENTS.md` §16.1 and `INTAKE-volusia-beach-ramps.md` §8.
 
 ## Blockers & risks
 - **Surf archive.** The scheduled external backup succeeded on 2026-12-23. Monitor recurrences of repository timeouts. Keep an independent copy of the recovery key in a password manager.
 - **YouTube can refuse the home IP.** Media segments 403'd on 38.59.7.224 from 2026-11-20 until Wire3 rotated the address; stills cover viewers when it happens. Mitigations in place: quiet hours (no pulls 10pm–6am), the short-stream backoff, IPv4 only.
 - **NSB cam came back 2026-10-01** after being dark upstream since 9/19 (county encoder). Nothing was migrated; the restreamer self-recovered as designed. Keep the Ormond playbook (new ID → migration → deploy) for the day a broadcast goes private or is replaced.
+- **County camera feeds can reach YouTube in bursts.** On 2026-12-28 NSB delivered 30 to 45% of real time and Dunlawton froze for a minute at a time. The restreamer now takes such a cam off air (under 70% over 2 minutes) and clients show the still. Ormond Beach has had no county stream since at least that morning.
 - **Cams depend on the home Mac Studio** (residential IP restreaming to the cams.donwb.com relay), which is a single point of failure. It has had sleep outages. Runbook: `docs/CAM-RELAY.md`.
 - **The county rotates YouTube broadcast IDs without notice.** Ormond Beach has rotated twice: fixed by migration 013 and back since 2026-09-16. Expect it to happen again.
 - **County GIS is an unstable upstream.** It renumbered every OBJECTID once (ff3a353 + migration 006), and that could recur. It also hangs: on 2026-12-14 queries timed out from 7:02pm ET (from prod and from a home IP alike), freezing ramp statuses.
@@ -41,6 +42,7 @@ dispatches:
 - **The bundle ID is permanently frozen at `com.donwb.BeachRampTV`** for every platform. This was accepted deliberately and users never see it.
 
 ## Recently shipped
+- 2026-12-28. A cam whose county feed stutters now goes off air and shows the still, retrying on a 5 to 30 minute backoff. The watchdog reports it as held, not down. See `docs/CAM-RELAY.md`.
 - 2026-12-23. Surf sizes now include Shoulder from 4.5 ft to below 5.5 ft. The [private scorecard](docs/SURF-SCORECARD.md) separates exact, close and missed sizes.
 - 2026-12-23. Downwind arrows and moving streaks are live on the web and in internal TestFlight build 61 on iPhone, iPad and Apple TV. The private scorecard also shows the direction of travel.
 - 2026-12-22. The Studio began a private [Surface v2 trial](docs/SURF-SCORECARD.md#surface-v2-and-video). Video analysis measures three water zones.

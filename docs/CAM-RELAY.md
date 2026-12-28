@@ -230,6 +230,18 @@ in to confirm you're not a bot". Fix, in order:
 
 The watchdog (above) now runs these three steps on its own when it sees this signature.
 
+**The token server can die without anyone noticing** (2026-12-28). A Homebrew
+upgrade of a library under `node@22` (simdjson that time) leaves node unable
+to launch, so `com.donwb.bgutil-pot` crash-loops; `/tmp/bgutil-pot.launchd.log`
+fills with `dyld: Library not loaded`. The plugin quietly falls back to
+generating tokens with deno (`pot:bgutil:script-deno` in the cam logs, instead
+of `pot:bgutil:http`), so nothing looks wrong, for 18 days that time. It only
+bites when the watchdog next upgrades yt-dlp: the plugin is removed, the
+reinstall asks the dead server for its version, fails, and emails "reinstall
+FAILED" every 10 minutes. Fix: `brew upgrade node@22`, check
+`curl -s http://127.0.0.1:4416/ping`; the watchdog reinstalls the plugin on its
+next run. The watchdog does not monitor the token server itself.
+
 **Segments 403 on every client even with a PO token** (2026-11-20; resolved
 2026-11-23 by a new home IP): yt-dlp resolves, the token is retrieved ("Retrieved a gvs PO
 Token for mweb client" in `-v`), the manifest loads, and every media segment
