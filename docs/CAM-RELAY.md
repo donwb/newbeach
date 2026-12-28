@@ -142,6 +142,10 @@ restreamer) and handles outages in three layers:
 
    Unconfigured, alerts go to the log only.
 
+**Held cams don't count.** A cam the restreamer's stutter cutoff took off air
+(`~/Library/Logs/cam-restreamer/<id>.held`, under an hour old) is reported as
+`held`, not `down` — the county's feed is the problem and nothing here fixes it.
+
 **What counts as an outage:** a majority of the roster not serving HLS from the
 relay (`DOWN_MIN` in the env file overrides), on two consecutive runs. One dead
 cam is routine — Ormond-by-the-Sea has been dead upstream for weeks — and gets no
@@ -285,6 +289,28 @@ New publisher password goes in the Studio's `~/.cam-restreamer.env`.
 **The Caddyfile must keep the `/erddap/*` proxy route** — the beach API's wave
 data rides through it (see `docs/WAVE-DATA.md`); a rebuilt droplet without it
 silently starves the prediction model.
+
+### Stutter cutoff (2026-12-28)
+
+A county encoder sometimes feeds YouTube in bursts. On 12/28 nsb's playlist
+advanced one 5-second segment every 16–40 seconds (one 91-second gap), about
+30–45% of real time. Gaps over 30s kill the publish (relay `readTimeout`) and
+restart the pipeline; shorter ones get through and every client plays a
+picture that runs a few seconds and freezes.
+
+Don's call: a still is better than that. The restreamer measures how much
+video each pipeline passes along (ffmpeg's `out_time_us` against the wall
+clock) and, when a cam delivers under `STUTTER_MIN_PCT` (70) of real time over
+`STUTTER_WINDOW` (120s), logs `upstream stuttering (N% of real time…), taking
+off air`, kills the pipeline and backs off: 5 min, then doubling to the 30-min
+cap. Healthy feeds measure 99–103%; a feed with an occasional 5-second hiccup
+sits in the 80s and stays on. Each retry airs about two minutes before the
+check can cut it again. Both knobs can be set in `~/.cam-restreamer.env`
+(`STUTTER_MIN_PCT=0` turns the cutoff off).
+
+The opposite fix — raising `readTimeout` and `STALL_SECS` to ride the gaps
+out — was tested and works (a plain HLS reader survived nine minutes of it
+with no errors), but it keeps the jerky stream on air, so it was not done.
 
 ## Caveats
 

@@ -273,13 +273,20 @@ log_excerpt() {
 
 # ---------------------------------------------------------------- check ----
 probe_all() {
-    # Sets globals: ROSTER_IDS, DOWN_IDS, UP_IDS, NEED
-    ROSTER_IDS=() DOWN_IDS=() UP_IDS=()
+    # Sets globals: ROSTER_IDS, DOWN_IDS, UP_IDS, HELD_IDS, NEED
+    # HELD: off air on purpose -- the restreamer's stutter cutoff took it down
+    # because the county's feed is arriving in bursts. Nothing here can fix
+    # that, so it doesn't count toward an outage. The marker only counts for
+    # an hour (the restreamer refreshes it on every cut, at most 30 min apart),
+    # so a cam that then dies some other way goes back to being "down".
+    ROSTER_IDS=() DOWN_IDS=() UP_IDS=() HELD_IDS=()
     local id yt
     while IFS=$'\t' read -r id yt; do
         [ -z "$id" ] && continue
         ROSTER_IDS+=("$id")
-        if cam_up "$id"; then UP_IDS+=("$id"); else DOWN_IDS+=("$id"); fi
+        if cam_up "$id"; then UP_IDS+=("$id")
+        elif [ -n "$(find "$CAM_LOG_DIR/$id.held" -mmin -60 2>/dev/null)" ]; then HELD_IDS+=("$id")
+        else DOWN_IDS+=("$id"); fi
     done < <(roster)
     local n=${#ROSTER_IDS[@]}
     NEED=${DOWN_MIN:-$(( n / 2 + 1 ))}
@@ -294,6 +301,7 @@ status() {
     echo "roster: ${ROSTER_IDS[*]:-none}"
     echo "up:     ${UP_IDS[*]:-none}"
     echo "down:   ${DOWN_IDS[*]:-none}   (outage at >= $NEED down)"
+    echo "held:   ${HELD_IDS[*]:-none}   (stuttering upstream, off air on purpose)"
     echo "restreamer running: $(restreamer_running && echo yes || echo NO)"
     echo "PO-token plugin:    $(plugin_installed && echo installed || echo MISSING)"
     echo "quiet hours now:    $(in_quiet_hours && echo yes || echo no) ($QUIET_HOURS)"

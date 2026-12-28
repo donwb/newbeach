@@ -27,6 +27,17 @@
 # visible downtime, and a host that just streamed for minutes is not the
 # bot-check-drawing pattern that dead-video polling is.
 #
+# Stutter cutoff (2026-12-28): a county encoder that feeds YouTube in bursts
+# (nsb that day: 16-40s gaps, ~30-45% of real time delivered) plays as a
+# picture that runs a few seconds and freezes, on every client. A still is
+# better (Don), so a pipeline that passes along less than STUTTER_MIN_PCT of
+# real time over STUTTER_WINDOW is taken off air and retried on a backoff
+# (STUTTER_RETRY doubling to RETRY_MAX) -- no extra YouTube traffic, the
+# measure is ffmpeg's own out_time. Healthy feeds run 99-103%. While a cam is
+# held, $LOG_DIR/<id>.held exists so the watchdog doesn't count it as an
+# outage. Raising the relay/stall timeouts to ride the gaps out instead keeps
+# the jerky stream on air -- that was considered and rejected.
+#
 # Logs: one $LOG_DIR/<id>.log per camera (yt-dlp + both ffmpegs' stderr, plus
 # this script's lifecycle lines). yt-dlp's internal downloader ffmpeg is run
 # at -loglevel warning -nostats — its default chatter (every HLS manifest
@@ -81,6 +92,10 @@ RETRY_STREAMED=30    # retry after a stream that was up and dropped
 MIN_STREAMED_SECS=180 # a stream shorter than this that dies counts as a failure (backs off)
 RETRY_SECS=120       # base delay for resolve-failure backoff + roster retries
 RETRY_MAX=1800       # backoff cap for streams that fail to resolve at all
+STUTTER_WINDOW="${STUTTER_WINDOW:-120}"    # seconds of delivery the stutter cutoff judges
+STUTTER_MIN_PCT="${STUTTER_MIN_PCT:-70}"   # off air below this % of real time; 0 disables
+STUTTER_RETRY=300    # first retry after a stutter cut (each retry airs ~2 min of it)
+STUTTER_FRESH_SECS=600 # a run this long before stuttering starts the backoff over
 ROSTER_REFRESH=21600 # full roster re-fetch + clean restart (6h)
 RELAY_CHECK_TICKS=1  # relay liveness probe every N watchdog ticks (15s; our relay, never YouTube)
 RELAY_DEAD_CHECKS=3  # consecutive probe misses before declaring half-open
@@ -166,6 +181,7 @@ stream_one() {
     local vid="${yt##*v=}"
     local log_f="$LOG_DIR/$id.log"
     local prog="$LOG_DIR/$id.progress"
+    local held="$LOG_DIR/$id.held"
     local delay=$(( RETRY_SECS / 2 ))  # doubled before first use
 
     while true; do
@@ -208,6 +224,10 @@ stream_one() {
         # (2026-10-08: nsb sat at one frame number with a seconds-old file
         # until the relay probe caught it minutes later).
         local ticks=0 relay_misses=0 last_frame="" frame_at
+        # Stutter cutoff state: (wall clock, out_time_us) samples spanning the
+        # last STUTTER_WINDOW. The first sample lands a tick after startup, so
+        # the DVR backlog yt-dlp delivers in its opening burst is not counted.
+        local stuttered=0 st_t=() st_o=()
         frame_at=$(date +%s)
         while kill -0 "$pid" 2>/dev/null; do
             sleep 15
@@ -229,6 +249,33 @@ stream_one() {
                 if [ -n "$last_frame" ] && [ "$frozen" -gt "$STALL_SECS" ]; then
                     log "[$id] stalled (frame count frozen ${frozen}s), restarting" >> "$log_f"
                     break
+                fi
+                local out
+                out=$(tail -n 40 "$prog" | sed -n 's/^out_time_us=//p' | tail -1)
+                case "$out" in ''|*[!0-9]*) out="" ;; esac
+                if [ "$STUTTER_MIN_PCT" -gt 0 ] && [ -n "$out" ]; then
+                    local n=${#st_t[@]}
+                    # Timestamps went backwards (stream discontinuity): start over.
+                    if [ "$n" -gt 0 ] && [ "$out" -lt "${st_o[$(( n - 1 ))]}" ]; then
+                        st_t=() st_o=()
+                    fi
+                    st_t+=("$now"); st_o+=("$out")
+                    # Keep one sample at or past the window's far edge.
+                    while [ "${#st_t[@]}" -gt 2 ] && [ $(( now - st_t[1] )) -ge "$STUTTER_WINDOW" ]; do
+                        st_t=("${st_t[@]:1}"); st_o=("${st_o[@]:1}")
+                    done
+                    local span=$(( now - st_t[0] ))
+                    if [ "$span" -ge "$STUTTER_WINDOW" ]; then
+                        local pct=$(( (out - st_o[0]) / (span * 10000) ))
+                        if [ "$pct" -lt "$STUTTER_MIN_PCT" ]; then
+                            log "[$id] upstream stuttering (${pct}% of real time over ${span}s), taking off air" >> "$log_f"
+                            stuttered=1
+                            touch "$held"
+                            break
+                        fi
+                        # A full steady window: no longer held.
+                        rm -f "$held"
+                    fi
                 fi
             fi
             ticks=$(( ticks + 1 ))
@@ -265,7 +312,19 @@ stream_one() {
         # frozen upstream connects, sends a frame or two, then stalls, and
         # with the flat retry that re-resolved it with YouTube every ~90s
         # (Ormond-By-The-Sea, 2026-11-23; also its online/offline flapping).
-        if [ -s "$prog" ] && [ $(( $(date +%s) - started )) -ge "$MIN_STREAMED_SECS" ]; then
+        # A stutter cut backs off too, from STUTTER_RETRY: the feed was up,
+        # so the flat fast retry would put it straight back on air, jerky,
+        # every couple of minutes. A run that was steady for a good while
+        # first starts that backoff over rather than inheriting an old delay.
+        local ran=$(( $(date +%s) - started ))
+        if [ "$stuttered" -eq 1 ]; then
+            if [ "$ran" -ge "$STUTTER_FRESH_SECS" ] || [ "$delay" -lt "$STUTTER_RETRY" ]; then
+                delay="$STUTTER_RETRY"
+            else
+                delay=$(( delay * 2 ))
+                [ "$delay" -gt "$RETRY_MAX" ] && delay="$RETRY_MAX"
+            fi
+        elif [ -s "$prog" ] && [ "$ran" -ge "$MIN_STREAMED_SECS" ]; then
             delay="$RETRY_STREAMED"
         else
             delay=$(( delay * 2 ))

@@ -606,6 +606,12 @@ Full architecture + runbook: `docs/CAM-RELAY.md`. Summary:
   waiting for Don to notice the stills: scripted fixes first (PO-token plugin reinstall,
   `brew upgrade yt-dlp` on the resolve-failure signature), then a headless `claude -p`
   escalation with a `dontAsk` allowlist, then email. Details in `docs/CAM-RELAY.md` → Watchdog.
+- **Stutter cutoff (2026-12-28):** a cam whose county feed arrives in bursts (under 70% of
+  real time over 2 min, measured from ffmpeg's own progress) is taken off air and retried
+  on a 5→30 min backoff, because a still beats a picture that freezes every few seconds
+  (Don). Log line: `upstream stuttering … taking off air`. The watchdog reports such a cam
+  as `held`, not down. Don't "fix" it by raising the relay or stall timeouts — that keeps
+  the jerky stream on air. Details in `docs/CAM-RELAY.md` → Stutter cutoff.
 - **Retired:** `scripts/update-stream-url.sh` (the URL-push cron). Remove its crontab entry wherever the restreamer gets installed.
 
 ## Tidbyt (Retired)
